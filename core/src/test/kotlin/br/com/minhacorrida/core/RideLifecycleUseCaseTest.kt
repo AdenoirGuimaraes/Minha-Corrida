@@ -224,4 +224,39 @@ class RideLifecycleUseCaseTest {
         val outra = listOf("Oferecendo sua tarifa R$ 15. Aguarde a resposta", "Jana")
         assertIs<RideLifecycleEvent.CounterOfferSent>(lifecycle.onScreen(Platform.INDRIVE, outra))
     }
+
+    // Telas reais de 22/11 (corrida R$ 34 · PIX da Debora).
+    private val deboraIndoBuscar = listOf(
+        "Cancelar viagem", "Mapa do Google", "13:58", "Navegar", "Safety Icon", "Debora", "5.0", "(224)",
+        "Moradas Lages (Rua 31 de Março - Guarujá, Lages - SC)", "Rua Miguel de Oliveira (Vila Nova, Lages - SC)",
+        "PIX", "Ligar", "R$ 34 · PIX", "Estou aqui",
+    )
+
+    @Test
+    fun `inDrive 22-11 corrida anterior sem avaliacao nao bloqueia a seguinte`() {
+        lifecycle.onOffer(janaPedido)
+        assertIs<RideLifecycleEvent.Confirmed>(lifecycle.onScreen(Platform.INDRIVE, indoBuscar))
+        // Avaliação da Jana não foi vista. Próxima corrida:
+        now += 30 * 60_000L
+        lifecycle.onOffer(offer(Platform.INDRIVE, "26.00", "1.0", "4.1"))
+        val event = lifecycle.onScreen(Platform.INDRIVE, deboraIndoBuscar)
+        assertIs<RideLifecycleEvent.Confirmed>(event)
+        assertEquals(0, BigDecimal("34").compareTo(event.record.fare))
+        // A avaliação da Debora marca a corrida dela, não a da Jana.
+        assertIs<RideLifecycleEvent.Completed>(lifecycle.onScreen(Platform.INDRIVE, listOf("Avalie seu passageiro", "Fechar")))
+        val (jana, debora) = rides().sortedBy { it.timestampMillis }
+        assertFalse(jana.done)
+        assertTrue(debora.done)
+    }
+
+    @Test
+    fun `inDrive contraproposta nova libera corrida anterior com o mesmo valor`() {
+        lifecycle.onOffer(janaPedido)
+        lifecycle.onScreen(Platform.INDRIVE, indoBuscar)
+        now += 20 * 60_000L
+        lifecycle.onOffer(janaPedido)
+        lifecycle.onScreen(Platform.INDRIVE, oferecendo)
+        assertIs<RideLifecycleEvent.Confirmed>(lifecycle.onScreen(Platform.INDRIVE, indoBuscar))
+        assertEquals(2, rides().size)
+    }
 }

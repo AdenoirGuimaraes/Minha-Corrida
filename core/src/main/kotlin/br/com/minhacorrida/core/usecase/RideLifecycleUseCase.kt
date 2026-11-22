@@ -48,6 +48,9 @@ sealed class RideLifecycleEvent {
  * vem logo após o aceite, então só vale o pedido lido no último minuto ([offerMaxAge]).
  * Corrida em dinheiro (19/11): a Uber termina em "Quanto você recebeu em dinheiro?" /
  * "Concluir pagamento" e a avaliação só aparece como toque ("Avaliar usuário") — ambos concluem.
+ * inDrive (22/11): corrida anterior sem a tela de avaliação ficava "em andamento" e bloqueava a
+ * seguinte (R$ 34 · PIX não gravada; a avaliação dela marcou a anterior). Outra linha de valor na
+ * tela da corrida, ou contraproposta nova, libera a anterior.
  */
 class RideLifecycleUseCase(
     private val evaluate: EvaluateRideUseCase,
@@ -130,6 +133,8 @@ class RideLifecycleUseCase(
 
         lines.firstNotNullOfOrNull { INDRIVE_WAITING.find(it) }?.let { match ->
             val fare = NumberParser.parse(match.groupValues[1]) ?: return null
+            // Contraproposta nova só existe fora de corrida: a anterior acabou sem a tela de avaliação.
+            releaseUnfinished(Platform.INDRIVE, "contraproposta nova")
             // Mesma contraproposta na tela de novo: já avisada (o relatório enchia de repetições).
             if (lastCounter[Platform.INDRIVE]?.compareTo(fare) == 0) return null
             lastCounter[Platform.INDRIVE] = fare
@@ -139,7 +144,12 @@ class RideLifecycleUseCase(
         val inRide = lines.any { line -> INDRIVE_RIDE_MARKERS.any { line.startsWith(it, ignoreCase = true) } }
         val fareLine = lines.firstOrNull { INDRIVE_RIDE_FARE.containsMatchIn(it) }
         if (!inRide || fareLine == null) return null
-        if (active[Platform.INDRIVE] != null) return null // mesma corrida em andamento
+        val current = active[Platform.INDRIVE]
+        if (current != null) {
+            if (current.key == fareLine) return null // mesma corrida em andamento
+            // 22/11: "R$ 34 · PIX" não foi gravada porque uma corrida anterior ficou "em andamento".
+            releaseUnfinished(Platform.INDRIVE, "outra corrida na tela ($fareLine)")
+        }
         val fare = NumberParser.parse(INDRIVE_RIDE_FARE.find(fareLine)!!.groupValues[1]) ?: return null
         return confirm(Platform.INDRIVE, key = fareLine, fare = fare)
     }
@@ -181,6 +191,16 @@ class RideLifecycleUseCase(
         repository.setDone(id, true)
         logger.debug(TAG, "$platform: corrida concluída ($id)")
         return RideLifecycleEvent.Completed(id)
+    }
+
+    /**
+     * Corrida em andamento cujo fim não foi visto (avaliação perdida ou cancelada): libera para a
+     * próxima sem marcar como realizada — não dá para saber se foi feita.
+     */
+    private fun releaseUnfinished(platform: Platform, reason: String) {
+        if (active.remove(platform) != null) {
+            logger.warn(TAG, "$platform: corrida anterior sem fim visto liberada ($reason)")
+        }
     }
 
     /** Corrida "em andamento" há horas (fim não visto): libera para a próxima. */
