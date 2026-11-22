@@ -232,6 +232,12 @@ configurado). No inDrive os valores são calculados sobre o Mín. verde arredond
 O "~X km" do cartão é a distância ATÉ o passageiro (bolha azul, ponto A); a outra bolha (verde, ponto B)
 é a viagem. Antes saíam trocadas no card (o total, o R$/km, o lucro e a cor não mudavam).
 
+## inDrive: corrida seguinte não fica bloqueada (0.2.72)
+
+- Se a avaliação de uma corrida do inDrive não for vista, ela ficava "em andamento" e a próxima não era gravada
+  (22/11: R$ 34 · PIX; a avaliação dela marcou a anterior como realizada). Agora outra linha de valor na tela da
+  corrida ("R$ 34 · PIX") ou uma contraproposta nova libera a anterior, que fica sem marcar (toque para marcar).
+
 ## Corrida certa e concluída na Uber (0.2.71)
 
 - Uber: só vale a oferta lida no último minuto antes de "Encontro com…". Em 19/11 (20:23) a oferta aceita
