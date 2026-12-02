@@ -59,6 +59,14 @@
     <string name="goal_label">Meta diária (R$) — quanto quer que fique com você no dia, já sem combustível, manutenção e deduções</string>
     <string name="deductions_label">Deduções do lucro líquido (%)</string>
     <string name="deductions_add">+ Adicionar dedução</string>
+    <string name="profit_bands_label">Lucro mínimo por faixa de km (busca + viagem)</string>
+    <string name="profit_bands_hint">Corrida curta pede menos lucro que a longa. Km vazio = acima da última faixa. Desligado, vale o lucro mínimo único acima. Valores iniciais estimados pelo seu relatório; edite à vontade.</string>
+    <string name="profit_band_add">+ Adicionar faixa</string>
+    <string name="profit_band_remove">Remover faixa</string>
+    <string name="profit_band_up_to">até </string>
+    <string name="profit_band_km_hint">acima</string>
+    <string name="profit_band_km_profit"> km · lucro R$ </string>
+    <string name="invalid_profit_bands">Faixas de lucro inválidas: confira os km (sem repetir) e os valores; só uma faixa sem km.</string>
     <string name="deductions_hint">Ex.: Dízimo 10%. A porcentagem é tirada do lucro líquido (corridas − combustível − manutenção). Deixe a meta vazia para não usar.</string>
     <string name="deduction_description_hint">Descrição (ex.: Dízimo)</string>
     <string name="deduction_percent_hint">%</string>

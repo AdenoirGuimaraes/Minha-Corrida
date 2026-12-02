@@ -151,6 +151,37 @@ class SharedPrefsSettingsRepository(context: Context) :
         prefs.edit().putString(KEY_DEDUCTIONS, array.toString()).apply()
     }
 
+    /** Ligadas por padrão (0.2.73), com os valores estimados em [ProfitBands.DEFAULT]. */
+    override fun getProfitBands(): br.com.minhacorrida.core.usecase.ProfitBands? =
+        if (prefs.getBoolean(KEY_PROFIT_BANDS_ON, true)) getSavedProfitBands() else null
+
+    /** Guardadas como JSON: [{"km":"4.0","p":"5.00"},{"km":null,"p":"7.50"}]. Ilegível → padrão. */
+    override fun getSavedProfitBands(): br.com.minhacorrida.core.usecase.ProfitBands {
+        val raw = prefs.getString(KEY_PROFIT_BANDS, null) ?: return br.com.minhacorrida.core.usecase.ProfitBands.DEFAULT
+        return try {
+            val array = JSONArray(raw)
+            val bands = (0 until array.length()).map { i ->
+                val o = array.getJSONObject(i)
+                br.com.minhacorrida.core.usecase.ProfitBand(
+                    upToKm = if (o.isNull("km")) null else BigDecimal(o.getString("km")),
+                    minProfit = BigDecimal(o.getString("p")),
+                )
+            }
+            br.com.minhacorrida.core.usecase.ProfitBands(bands)
+        } catch (e: Exception) {
+            android.util.Log.w("MC/Settings", "Faixas de lucro ilegíveis; usando o padrão", e)
+            br.com.minhacorrida.core.usecase.ProfitBands.DEFAULT
+        }
+    }
+
+    override fun setProfitBands(enabled: Boolean, bands: br.com.minhacorrida.core.usecase.ProfitBands) {
+        val array = JSONArray()
+        bands.bands.forEach { b ->
+            array.put(JSONObject().put("km", b.upToKm?.toPlainString() ?: JSONObject.NULL).put("p", b.minProfit.toPlainString()))
+        }
+        prefs.edit().putBoolean(KEY_PROFIT_BANDS_ON, enabled).putString(KEY_PROFIT_BANDS, array.toString()).apply()
+    }
+
     override fun isVoiceEnabled(): Boolean = prefs.getBoolean(KEY_VOICE, true)
 
     override fun setVoiceEnabled(enabled: Boolean) {
@@ -188,6 +219,8 @@ class SharedPrefsSettingsRepository(context: Context) :
         const val KEY_DAILY_GOAL = "daily_goal"
         const val KEY_KM_TRACKING = "km_tracking_enabled"
         const val KEY_DEDUCTIONS = "profit_deductions"
+        const val KEY_PROFIT_BANDS = "profit_bands"
+        const val KEY_PROFIT_BANDS_ON = "profit_bands_enabled"
         val DEFAULT_INDRIVE_FEE = BigDecimal("10")
         val MAX_FEE = BigDecimal("50")
         val DEFAULT_MIN_VALUE_PER_KM = BigDecimal("1.80")

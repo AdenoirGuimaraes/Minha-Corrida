@@ -98,26 +98,42 @@ object OfferMarket {
         val reachBoth: Int,
     )
 
-    fun check(samples: List<OfferSample>, minPerKm: BigDecimal, minProfit: BigDecimal?): Check? {
+    fun check(
+        samples: List<OfferSample>,
+        minPerKm: BigDecimal,
+        minProfit: BigDecimal?,
+        /** Lucro mínimo por faixa de km (ligado): cada oferta é comparada com a faixa dela. */
+        bands: br.com.minhacorrida.core.usecase.ProfitBands? = null,
+    ): Check? {
         if (samples.isEmpty()) return null
         val perKm = samples.map { it.netPerKm }.sorted()
         val withProfit = samples.filter { it.profit != null }
-        val profitRule = minProfit?.takeIf { withProfit.isNotEmpty() }
+        fun ruleFor(s: OfferSample): BigDecimal? = bands?.forKm(s.km)?.minProfit ?: minProfit
+        val hasRule = withProfit.isNotEmpty() && (minProfit != null || bands != null)
         fun okKm(s: OfferSample) = s.netPerKm >= minPerKm
-        fun okProfit(s: OfferSample) = profitRule == null || (s.profit != null && s.profit >= profitRule)
+        fun okProfit(s: OfferSample): Boolean {
+            val rule = ruleFor(s) ?: return true
+            return s.profit != null && s.profit >= rule
+        }
         return Check(
             offers = samples.size,
             byPlatform = samples.groupingBy { it.platform }.eachCount(),
             medianPerKm = percentile(perKm, 50),
             topQuarterPerKm = percentile(perKm, 75),
             reachPerKm = percent(samples.count(::okKm), samples.size),
-            reachProfit = profitRule?.let { rule -> percent(withProfit.count { it.profit!! >= rule }, withProfit.size) },
+            reachProfit = if (hasRule) percent(withProfit.count(::okProfit), withProfit.size) else null,
             reachBoth = percent(samples.count { okKm(it) && okProfit(it) }, samples.size),
         )
     }
 
     /** Texto da seção "Seus mínimos × ofertas de Lages" na janela Análises. */
-    fun text(check: Check?, minPerKm: BigDecimal, minProfit: BigDecimal?, periodLabel: String): String {
+    fun text(
+        check: Check?,
+        minPerKm: BigDecimal,
+        minProfit: BigDecimal?,
+        periodLabel: String,
+        bands: br.com.minhacorrida.core.usecase.ProfitBands? = null,
+    ): String {
         if (check == null) return "📍 Seus mínimos × ofertas\nNenhuma oferta lida em $periodLabel ainda."
         val platforms = check.byPlatform.entries.sortedBy { it.key.ordinal }
             .joinToString(" · ") { "${it.key.displayName} ${it.value}" }
@@ -127,7 +143,9 @@ object OfferMarket {
             "Metade das ofertas paga até R$ ${money(check.medianPerKm)}/km; 1 em cada 4 paga R$ ${money(check.topQuarterPerKm)}/km ou mais.",
             "Seu mínimo R$ ${money(minPerKm)}/km: ${check.reachPerKm}% das ofertas atingem.",
         )
-        if (check.reachProfit != null && minProfit != null) {
+        if (check.reachProfit != null && bands != null) {
+            lines += "Seu lucro mínimo por faixa de km: ${check.reachProfit}% atingem."
+        } else if (check.reachProfit != null && minProfit != null) {
             lines += "Seu lucro mínimo R$ ${money(minProfit)}: ${check.reachProfit}% atingem."
         }
         lines += "Passam nos dois: ${check.reachBoth}%."

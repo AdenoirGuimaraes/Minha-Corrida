@@ -46,6 +46,18 @@ interface SettingsRepository {
     /** @throws IllegalArgumentException se negativo. */
     fun setMinNetProfit(value: BigDecimal?)
 
+    /**
+     * Lucro mínimo por faixa de km, quando ligado; null = desligado (vale [getMinNetProfit]).
+     * Padrão da interface: desligado (repositórios de teste antigos não mudam de regra).
+     */
+    fun getProfitBands(): br.com.minhacorrida.core.usecase.ProfitBands? = null
+
+    /** Faixas guardadas, mesmo com a regra desligada (para editar); padrão [ProfitBands.DEFAULT]. */
+    fun getSavedProfitBands(): br.com.minhacorrida.core.usecase.ProfitBands =
+        br.com.minhacorrida.core.usecase.ProfitBands.DEFAULT
+
+    fun setProfitBands(enabled: Boolean, bands: br.com.minhacorrida.core.usecase.ProfitBands) {}
+
     /** Lucro mínimo por minuto de corrida (R$/min); null = sem esse filtro. */
     fun getMinProfitPerMinute(): BigDecimal?
 
@@ -68,3 +80,10 @@ interface SettingsRepository {
 
     fun setGoalVoiceEnabled(enabled: Boolean) = Unit
 }
+
+/**
+ * Lucro mínimo que vale para uma corrida de [totalKm] (busca + viagem): o da faixa, com as faixas
+ * ligadas e uma faixa cobrindo esse km; senão o lucro mínimo único.
+ */
+fun SettingsRepository.minNetProfitFor(totalKm: BigDecimal): BigDecimal? =
+    getProfitBands()?.forKm(totalKm)?.minProfit ?: getMinNetProfit()

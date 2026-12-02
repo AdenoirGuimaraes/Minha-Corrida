@@ -413,9 +413,9 @@ class RideHistoryScreen(
                     val since = System.currentTimeMillis() - days * 24 * 3_600_000L
                     val minPerKm = settings.getMinValuePerKm()
                     val minProfit = settings.getMinNetProfit()
-                    val market = br.com.minhacorrida.core.market.OfferMarket.check(offerLog.since(since), minPerKm, minProfit)
+                    val market = br.com.minhacorrida.core.market.OfferMarket.check(offerLog.since(since), minPerKm, minProfit, settings.getProfitBands())
                     br.com.minhacorrida.core.insights.RideInsights.text(history.lastDays(days), ZoneId.systemDefault(), label) +
-                        "\n\n" + br.com.minhacorrida.core.market.OfferMarket.text(market, minPerKm, minProfit, label.lowercase())
+                        "\n\n" + br.com.minhacorrida.core.market.OfferMarket.text(market, minPerKm, minProfit, label.lowercase(), settings.getProfitBands())
                 } catch (e: Exception) {
                     android.util.Log.e("MC/RideHistoryScreen", "Falha nas análises", e)
                     null
@@ -663,6 +663,7 @@ class RideHistoryScreen(
         try {
             val text = formatter.card(
                 record, period, settings.getMinValuePerKm(), settings.getMinNetProfit(), settings.getMinProfitPerMinute(),
+                settings.getProfitBands(),
             )
             cardBinder.bindTexts(card, text, record.platform, record.rating)
         } catch (e: Exception) {

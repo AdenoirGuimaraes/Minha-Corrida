@@ -145,6 +145,32 @@
                         style="@style/NumberField"
                         android:hint="6,00" />
 
+                    <!-- Lucro mínimo por faixa de km (0.2.73): linhas criadas pelo ProfitBandsEditor. -->
+                    <CheckBox
+                        android:id="@+id/cbProfitBands"
+                        style="@style/CheckItem"
+                        android:text="@string/profit_bands_label" />
+
+                    <LinearLayout
+                        android:id="@+id/profitBandsList"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical" />
+
+                    <Button
+                        android:id="@+id/btnAddProfitBand"
+                        style="@style/YellowButton"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/profit_band_add" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="@string/profit_bands_hint"
+                        android:textColor="@color/mc_text_muted"
+                        android:textSize="13sp" />
+
                     <TextView
                         style="@style/FieldLabel"
                         android:text="@string/min_profit_per_minute_label" />

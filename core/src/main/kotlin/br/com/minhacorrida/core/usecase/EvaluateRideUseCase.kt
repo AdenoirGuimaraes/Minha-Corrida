@@ -27,6 +27,8 @@ data class RideRules(
     val destinations: br.com.minhacorrida.core.neighborhood.DestinationPolicy? = null,
     /** Busca acima disso ganha destaque no card (só aviso); null = desligado. */
     val maxPickupKm: BigDecimal? = null,
+    /** Lucro mínimo por faixa de km; null = desligado (vale [minNetProfit]). */
+    val profitBands: ProfitBands? = null,
 ) {
     companion object {
         /** Regras de agora, das configurações do motorista. */
@@ -39,8 +41,15 @@ data class RideRules(
             minProfitPerMinute = settings.getMinProfitPerMinute(),
             destinations = settings.getDestinationPolicy(),
             maxPickupKm = settings.getMaxPickupKm(),
+            profitBands = settings.getProfitBands(),
         )
     }
+
+    /** Faixa de lucro da corrida com [totalKm]; null sem faixas ou sem faixa para esse km. */
+    fun profitBandFor(totalKm: BigDecimal): ProfitBand? = profitBands?.forKm(totalKm)
+
+    /** Lucro mínimo da corrida com [totalKm]: o da faixa, senão o único ([minNetProfit]). */
+    fun minNetProfitFor(totalKm: BigDecimal): BigDecimal? = profitBandFor(totalKm)?.minProfit ?: minNetProfit
 
     /** Taxa descontada depois da corrida: só no inDrive (Uber já mostra o ganho do motorista). */
     fun feeFor(platform: br.com.minhacorrida.core.model.Platform): BigDecimal =
@@ -59,13 +68,16 @@ class EvaluateRideUseCase(private val calculateMetrics: CalculateRideMetricsUseC
         val profit = rules.operatingCost?.let { calculateMetrics.profit(offer, metrics, it) }
         val time = br.com.minhacorrida.core.model.RideTime.of(offer)
         val perMinute = profit?.netProfit?.divide(BigDecimal(time.minutes), 2, java.math.RoundingMode.HALF_UP)
+        // Lucro mínimo da faixa de km da corrida (ou o único, sem faixas).
+        val band = rules.profitBandFor(metrics.totalKm)
+        val minProfit = band?.minProfit ?: rules.minNetProfit
         // Destino: bairro marcado "não vou" deixa o card vermelho; "longe" põe a volta no Mín. verde.
         val destination = runCatching { offer.destination?.let { rules.destinations?.classify(it) } }.getOrNull()
         val avoid = destination?.mark == br.com.minhacorrida.core.neighborhood.NeighborhoodMark.AVOID
         val rating = if (avoid) {
             RideRating.BELOW_MINIMUM
         } else {
-            classify(metrics.valuePerKm, lowRating, profit?.netProfit, perMinute, rules)
+            classify(metrics.valuePerKm, lowRating, profit?.netProfit, perMinute, minProfit, rules)
         }
         val returnCost = if (destination?.mark == br.com.minhacorrida.core.neighborhood.NeighborhoodMark.FAR) {
             destination.returnKm?.let { km -> profit?.costPerKm?.let { (km * it).setScale(2, java.math.RoundingMode.HALF_UP) } }
@@ -73,8 +85,11 @@ class EvaluateRideUseCase(private val calculateMetrics: CalculateRideMetricsUseC
             null
         }
         var minimum = calculateMetrics.minimumFare(
-            metrics, rules.minValuePerKm, profit, rules.minNetProfit, time.minutes, rules.minProfitPerMinute,
+            metrics, rules.minValuePerKm, profit, minProfit, time.minutes, rules.minProfitPerMinute,
         )
+        if (band != null && minimum.minNetProfit != null) {
+            minimum = minimum.copy(profitBand = rules.profitBands?.label(band))
+        }
         if (returnCost != null && returnCost.signum() > 0) {
             minimum = minimum.copy(
                 greenFare = minimum.greenFare + CalculateRideMetricsUseCase.grossFor(returnCost, metrics.feePercent),
@@ -105,11 +120,12 @@ class EvaluateRideUseCase(private val calculateMetrics: CalculateRideMetricsUseC
         lowRating: Boolean,
         netProfit: BigDecimal?,
         profitPerMinute: BigDecimal?,
+        minNetProfit: BigDecimal?,
         rules: RideRules,
     ): RideRating =
         when {
             valuePerKm < rules.minValuePerKm || lowRating -> RideRating.BELOW_MINIMUM
-            rules.minNetProfit != null && netProfit != null && netProfit < rules.minNetProfit -> RideRating.LOW_PROFIT
+            minNetProfit != null && netProfit != null && netProfit < minNetProfit -> RideRating.LOW_PROFIT
             // Corrida que prende muito tempo (trânsito, busca longa) para o que paga.
             rules.minProfitPerMinute != null && profitPerMinute != null && profitPerMinute < rules.minProfitPerMinute ->
                 RideRating.LOW_PROFIT

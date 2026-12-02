@@ -83,6 +83,7 @@ class MainActivity : Activity() {
     private lateinit var etMinProfit: EditText
     private lateinit var etDailyGoal: EditText
     private lateinit var deductionsEditor: DeductionsEditor
+    private lateinit var profitBandsEditor: ProfitBandsEditor
     private lateinit var kmControl: KmControlSection
     private lateinit var backupSection: BackupSection
     private lateinit var destinationSection: DestinationSection
@@ -238,6 +239,10 @@ class MainActivity : Activity() {
         etMinProfit = findViewById(R.id.etMinProfit)
         etDailyGoal = findViewById(R.id.etDailyGoal)
         deductionsEditor = DeductionsEditor(this, findViewById(R.id.deductionsList), findViewById(R.id.btnAddDeduction))
+        profitBandsEditor = ProfitBandsEditor(
+            this, findViewById(R.id.cbProfitBands), findViewById(R.id.profitBandsList),
+            findViewById(R.id.btnAddProfitBand), onChange = { updatePreview() },
+        )
         receiptPicker = ReceiptPicker(this, container.receiptPhotos, ioExecutor)
         kmControl = KmControlSection(
             this, container.kmSettings, container.kmLog, container.fuelLog,
@@ -348,6 +353,7 @@ class MainActivity : Activity() {
                 inDriveFeePercent = feeOrNull(etInDriveFee) ?: BigDecimal.ZERO,
                 minNetProfit = nonNegativeOrNull(etMinProfit),
                 minProfitPerMinute = nonNegativeOrNull(etMinProfitPerMinute),
+                profitBands = profitBandsEditor.activeOrNull(),
             )
             val analysis = container.evaluateRide(offer, rules)
             previewAnalysis = analysis
@@ -421,6 +427,7 @@ class MainActivity : Activity() {
         DecimalMask.set(etInDriveFee, settings.getInDriveFeePercent())
         settings.getMinNetProfit()?.let { DecimalMask.set(etMinProfit, it) }
         settings.getMinProfitPerMinute()?.let { DecimalMask.set(etMinProfitPerMinute, it) }
+        profitBandsEditor.show(settings.getProfitBands() != null, settings.getSavedProfitBands())
         val goals = container.goalSettings
         goals.getDailyGoal()?.let { DecimalMask.set(etDailyGoal, it) }
         deductionsEditor.show(goals.getProfitDeductions())
@@ -466,6 +473,11 @@ class MainActivity : Activity() {
                 toast(getString(R.string.invalid_goal))
                 return
             }
+            val profitBands = profitBandsEditor.read()
+            if (profitBandsEditor.isOn && profitBands == null) {
+                toast(getString(R.string.invalid_profit_bands))
+                return
+            }
             val deductions = deductionsEditor.read()
             if (deductions == null) {
                 toast(getString(R.string.invalid_deduction))
@@ -493,6 +505,8 @@ class MainActivity : Activity() {
             settings.setInDriveFeePercent(inDriveFee)
             settings.setMinNetProfit(minProfit)
             settings.setMinProfitPerMinute(minPerMinute)
+            // Desligada com campos inválidos: guarda só o "desligado", mantendo as faixas anteriores.
+            settings.setProfitBands(profitBandsEditor.isOn, profitBands ?: settings.getSavedProfitBands())
             settings.setEnabledPlatforms(platforms)
             settings.setVoiceEnabled(cbVoice.isChecked)
             settings.setGoalVoiceEnabled(cbGoalVoice.isChecked)
@@ -807,6 +821,9 @@ class MainActivity : Activity() {
         val settings = container.settings
         val parts = mutableListOf("mínimo R$ ${decimalText(settings.getMinValuePerKm())}/km")
         settings.getMinNetProfit()?.let { parts += "lucro mín. R$ ${decimalText(it)}" }
+        settings.getProfitBands()?.let { b ->
+            parts += "lucro por faixa: " + b.bands.joinToString(", ") { "${b.label(it)} R$ ${decimalText(it.minProfit)}" }
+        }
         settings.getMinProfitPerMinute()?.let { parts += "lucro mín. R$ ${decimalText(it)}/min" }
         parts += "taxa inDrive ${decimalText(settings.getInDriveFeePercent())}%"
         settings.getMinPassengerRating()?.let { parts += "nota mín. ${decimalText(it)}" }

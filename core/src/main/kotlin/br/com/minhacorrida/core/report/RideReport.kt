@@ -152,6 +152,10 @@ class RideReportUseCase(
         appendLine("|---|---|")
         appendLine("| Mínimo R$/km (vermelho abaixo) | ${money(settings.getMinValuePerKm())} |")
         appendLine("| Lucro líquido mínimo por corrida (amarelo abaixo) | ${settings.getMinNetProfit()?.let(::money) ?: "não usado"} |")
+        settings.getProfitBands()?.let { bands ->
+            val text = bands.bands.joinToString("; ") { "${bands.label(it)} R$ ${money(it.minProfit)}" }
+            appendLine("| Lucro mínimo por faixa de km (no lugar do único) | $text |")
+        }
         appendLine("| Lucro mínimo por minuto (amarelo abaixo) | ${settings.getMinProfitPerMinute()?.let { money(it) + "/min" } ?: "não usado"} |")
         appendLine("| Nota mínima do passageiro | ${settings.getMinPassengerRating()?.let(::decimal) ?: "não usada"} |")
         appendLine("| Taxa do inDrive | ${decimal(settings.getInDriveFeePercent())}% (Uber: valor do card já é o ganho) |")

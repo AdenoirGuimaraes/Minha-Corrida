@@ -60,6 +60,8 @@ data class MinimumFare(
     val profitPerMinuteAtGreen: BigDecimal? = null,
     /** Custo da volta vazia já somado ao [greenFare] (destino em bairro LONGE); null sem volta. */
     val returnCost: BigDecimal? = null,
+    /** Faixa de km do lucro mínimo usado ("até 4 km"); null sem faixas. */
+    val profitBand: String? = null,
 )
 
 /**

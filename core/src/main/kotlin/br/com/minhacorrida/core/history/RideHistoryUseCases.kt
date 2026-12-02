@@ -1,5 +1,7 @@
 package br.com.minhacorrida.core.history
 
+import br.com.minhacorrida.core.port.minNetProfitFor
+
 import br.com.minhacorrida.core.model.Platform
 import br.com.minhacorrida.core.model.RideAnalysis
 import br.com.minhacorrida.core.model.RideRating
@@ -166,7 +168,7 @@ class RideHistoryUseCase(
         if (record == null || newFare.signum() <= 0) {
             null
         } else {
-            record.withFare(newFare, settings.getMinValuePerKm(), settings.getMinNetProfit()).also(repository::replace)
+            record.withFare(newFare, settings.getMinValuePerKm(), settings.minNetProfitFor(record.totalKm)).also(repository::replace)
         }
     } catch (e: Exception) {
         logger.error(TAG, "Falha ao corrigir o valor", e)
@@ -183,7 +185,8 @@ class RideHistoryUseCase(
             null
         } else {
             record.withKm(
-                pickupKm, tripKm, settings.getOperatingCost(), settings.getMinValuePerKm(), settings.getMinNetProfit(),
+                pickupKm, tripKm, settings.getOperatingCost(), settings.getMinValuePerKm(),
+                settings.minNetProfitFor((pickupKm ?: BigDecimal.ZERO) + tripKm),
             ).also(repository::replace)
         }
     } catch (e: Exception) {
@@ -256,7 +259,7 @@ class RideHistoryUseCase(
                 good = perKm >= settings.getMinValuePerKm(),
                 feePercent = feePercent,
             ).let { r ->
-                val minProfit = settings.getMinNetProfit()
+                val minProfit = settings.minNetProfitFor(r.totalKm)
                 r.copy(lowProfit = r.good && minProfit != null && r.totalCost != null && r.netProfit < minProfit)
             }.also(repository::add)
         }

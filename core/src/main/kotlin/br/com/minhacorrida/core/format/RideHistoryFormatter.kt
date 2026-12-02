@@ -168,6 +168,8 @@ class RideHistoryFormatter(
         minNetProfit: BigDecimal?,
         /** Mínimo por minuto configurado: só decide se a linha R$/min do Mín. verde aparece. */
         minProfitPerMinute: BigDecimal? = null,
+        /** Lucro mínimo por faixa de km (ligado); null = vale [minNetProfit]. */
+        profitBands: br.com.minhacorrida.core.usecase.ProfitBands? = null,
     ): RideCardText {
         val at = Instant.ofEpochMilli(record.timestampMillis).atZone(zone)
         val whenText = if (period == HistoryPeriod.DAY) at.format(time) else "${at.format(dayMonth)} ${at.format(time)}"
@@ -183,7 +185,8 @@ class RideHistoryFormatter(
             "Corrida R$ ${money(record.fare)}"
         }
         val cost = record.totalCost
-        val effectiveMinProfit = minNetProfit?.takeIf { cost != null }
+        val band = profitBands?.forKm(record.totalKm)
+        val effectiveMinProfit = (band?.minProfit ?: minNetProfit)?.takeIf { cost != null }
         val green = br.com.minhacorrida.core.usecase.CalculateRideMetricsUseCase.greenFare(
             record.totalKm, record.feePercent, minValuePerKm, cost, effectiveMinProfit,
         )
@@ -207,6 +210,7 @@ class RideHistoryFormatter(
                 minNetProfit = effectiveMinProfit,
                 minutes = record.minutes.takeIf { minProfitPerMinute != null },
                 minutesEstimated = record.minutesEstimated,
+                profitBand = band?.let { profitBands.label(it) },
             ),
         )
     }

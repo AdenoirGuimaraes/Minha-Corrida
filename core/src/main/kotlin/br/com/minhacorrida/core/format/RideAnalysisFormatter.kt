@@ -157,6 +157,7 @@ class RideAnalysisFormatter(private val locale: Locale = Locale("pt", "BR")) {
         minutes = analysis.time.minutes.takeIf { analysis.minimum.profitPerMinuteAtGreen != null },
         minutesEstimated = analysis.time.estimated,
         returnCost = analysis.minimum.returnCost,
+        profitBand = analysis.minimum.profitBand,
     )
 
     /**

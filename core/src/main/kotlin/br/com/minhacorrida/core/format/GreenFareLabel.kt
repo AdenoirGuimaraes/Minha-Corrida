@@ -9,7 +9,8 @@ import java.math.RoundingMode
  * Texto de baixo do quadrado "Mín. verde" (pedido de 15/11): diz QUAL mínimo decidiu o valor
  * e o que a corrida daria se fosse paga nesse valor (o mostrado, já arredondado no inDrive):
  * - decidido pelo R$/km (corridas longas): "Pelo R$ 2,00/km\nLucro R$ 11,11\n≈ R$ 0,46/min";
- * - decidido pelo lucro (corridas curtas): "Pelo lucro R$ 6,00\nR$ 2,60/km\nR$ 0,40/min".
+ * - decidido pelo lucro (corridas curtas): "Pelo lucro R$ 6,00\nR$ 2,60/km\nR$ 0,40/min";
+ *   com faixas de lucro (0.2.73): "Pelo lucro R$ 5,00 (até 4 km)".
  * Sem lucro mínimo (ou sem custos), só "R$ 2,00/km" (+ R$/min se houver).
  */
 object GreenFareLabel {
@@ -35,6 +36,8 @@ object GreenFareLabel {
         minutesEstimated: Boolean,
         /** Volta vazia já somada ao [greenFare] (bairro LONGE); sai do lucro mostrado. */
         returnCost: BigDecimal? = null,
+        /** Faixa de km do lucro mínimo ("até 4 km"); null sem faixas. */
+        profitBand: String? = null,
     ): String {
         val shown = CounterOffer.displayGreenFare(greenFare, platform)
         val back = returnCost ?: BigDecimal.ZERO
@@ -51,7 +54,7 @@ object GreenFareLabel {
                     lines += "Lucro R$ ${money(net - cost)}"
                 }
                 Rule.PROFIT -> {
-                    lines += "Pelo lucro R$ ${money(minNetProfit)}"
+                    lines += "Pelo lucro R$ ${money(minNetProfit)}" + (profitBand?.let { " ($it)" } ?: "")
                     if (totalKm.signum() > 0) lines += "R$ ${money(fullNet.divide(totalKm, 2, RoundingMode.HALF_UP))}/km"
                 }
             }
