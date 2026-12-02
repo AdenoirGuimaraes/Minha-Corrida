@@ -232,6 +232,16 @@ configurado). No inDrive os valores são calculados sobre o Mín. verde arredond
 O "~X km" do cartão é a distância ATÉ o passageiro (bolha azul, ponto A); a outra bolha (verde, ponto B)
 é a viagem. Antes saíam trocadas no card (o total, o R$/km, o lucro e a cor não mudavam).
 
+## Lucro mínimo por faixa de km (0.2.73)
+
+- Configurações → "Lucro mínimo por faixa de km (busca + viagem)" (ligado por padrão): uma linha por faixa,
+  "até [km] km · lucro R$ [valor] · ✕", "+ Adicionar faixa"; km vazio = acima da última. Desligado, vale o
+  lucro mínimo único.
+- Valores iniciais (relatório de 05/11 a 02/12, 82 corridas, custo R$ 0,91/km): até 4 km R$ 5,00; 4 a 7 km
+  R$ 6,00; acima de 7 km R$ 7,50.
+- A cor do card, o Mín. verde ("Pelo lucro R$ 5,00 (até 4 km)"), o simulador, o histórico, as correções de
+  valor/km, "Seus mínimos × ofertas" e o relatório .md usam o lucro da faixa da corrida.
+
 ## inDrive: corrida seguinte não fica bloqueada (0.2.72)
 
 - Se a avaliação de uma corrida do inDrive não for vista, ela ficava "em andamento" e a próxima não era gravada
