@@ -232,6 +232,20 @@ configurado). No inDrive os valores são calculados sobre o Mín. verde arredond
 O "~X km" do cartão é a distância ATÉ o passageiro (bolha azul, ponto A); a outra bolha (verde, ponto B)
 é a viagem. Antes saíam trocadas no card (o total, o R$/km, o lucro e a cor não mudavam).
 
+## Corrida aceita durante outra, Rota 77 sem nome e diagnóstico (0.2.75)
+
+- Uber: ofertas lidas durante uma corrida em andamento ficam guardadas (até 8, por 30 min). No "Encontro com…"
+  seguinte, as candidatas são essas e a lida no último minuto: uma só → grava; várias → a de busca igual à da
+  tela ("1,5 km", até 0,5 km); se empatar, aba Corridas mostra "⏳ Qual destas você aceitou?" (lista com cor,
+  valor, km, R$/km e hora; "Nenhuma delas" descarta). Terminou antes da escolha → a escolhida entra realizada.
+  As candidatas ficam em `corridas_a_escolher.json`, fora do histórico.
+- Rota 77: janela grande SEM nome de app enquanto a bolha do Rota 77 está na tela = chamada; lida por OCR na
+  metade de baixo (ignorada após 4 leituras sem chamada). Janela do Rota 77 sem texto na acessibilidade também
+  cai no OCR.
+- Uber: telas de Histórico de ganhos / Detalhes da viagem não abrem card.
+- Diagnóstico: "Você está online" ↔ "Procurando viagens" e o OCR do mapa não contam como tela nova; quando nada é
+  lido e aparece janela grande sem nome ou de app de corrida, entra "janela na tela, nada lido" com as janelas.
+
 ## Rota 77 (0.2.74)
 
 - Pacote `br.com.rota77.taxi.drivermachine`; liga/desliga em Configurações → Apps lidos (vem ligado). Card com faixa laranja.
