@@ -989,6 +989,19 @@
                 </LinearLayout>
             </LinearLayout>
 
+            <!-- Corrida da Uber aceita durante outra: "Qual destas você aceitou?" (0.2.75). -->
+            <TextView
+                android:id="@+id/tvPendingChoice"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_section"
+                android:padding="12dp"
+                android:textColor="@color/mc_yellow"
+                android:textSize="15sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
             <!-- Trajetos do sensor de veículo esperando Registrar/Descartar. -->
             <TextView
                 android:id="@+id/tvPendingTrips"

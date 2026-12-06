@@ -63,6 +63,9 @@ class RideHistoryScreen(
     private val commuteChoices: br.com.minhacorrida.core.km.CommuteChoiceRepository,
     /** Ofertas lidas (só números), para comparar os mínimos com o município. */
     private val offerLog: br.com.minhacorrida.core.market.OfferLogRepository,
+    /** Corridas da Uber aceitas durante outra, esperando o motorista escolher. */
+    private val pendingChoice: br.com.minhacorrida.core.history.PendingRideChoice,
+    private val lifecycle: br.com.minhacorrida.core.usecase.RideLifecycleUseCase,
 ) {
     private val main = Handler(Looper.getMainLooper())
     private val cardBinder = RideCardBinder(cardFormatter)
@@ -83,6 +86,7 @@ class RideHistoryScreen(
     private val pbGoal: android.widget.ProgressBar = activity.findViewById(R.id.pbGoal)
     private val tvGoalStatus: TextView = activity.findViewById(R.id.tvGoalStatus)
     private val tvPendingTrips: TextView = activity.findViewById(R.id.tvPendingTrips)
+    private val tvPendingChoice: TextView = activity.findViewById(R.id.tvPendingChoice)
     private val tvDayTrips: TextView = activity.findViewById(R.id.tvDayTrips)
     private val tvCoverage: TextView = activity.findViewById(R.id.tvHistCoverage)
     private val cbCommuteDay: CheckBox = activity.findViewById(R.id.cbCommuteDay)
@@ -103,6 +107,7 @@ class RideHistoryScreen(
         activity.findViewById<View>(R.id.btnManualRide).setOnClickListener { openManualRide() }
         bindHintToggle()
         tvPendingTrips.setOnClickListener { showPendingTrips() }
+        tvPendingChoice.setOnClickListener { showPendingChoice() }
         tvDayTrips.setOnClickListener { showDayTrips() }
         activity.findViewById<View>(R.id.btnRideReport).setOnClickListener { chooseReportPeriod() }
         activity.findViewById<View>(R.id.btnInsights).setOnClickListener { chooseInsightsPeriod() }
@@ -330,6 +335,7 @@ class RideHistoryScreen(
     private fun renderSummary(page: RideHistoryPage) {
         lastPage = page
         renderPendingTrips()
+        renderPendingChoice()
         renderDayTrips(page)
         tvCountKm.text = formatter.countAndKm(page)
         val period = periodCommute(page)
@@ -506,6 +512,57 @@ class RideHistoryScreen(
             android.util.Log.e("MC/RideHistoryScreen", "Falha ao gerar relatório", e)
             toast(activity.getString(R.string.report_failed))
         }
+    }
+
+    // ---- Corrida da Uber aceita durante outra: "Qual destas você aceitou?" ----
+
+    private fun renderPendingChoice() {
+        val count = runCatching { pendingChoice.candidates().size }.getOrDefault(0)
+        tvPendingChoice.visibility = if (count > 0) View.VISIBLE else View.GONE
+        tvPendingChoice.text = activity.getString(R.string.choice_pending_banner, count)
+    }
+
+    /** Lista as ofertas lidas durante a corrida anterior; tocar numa delas grava essa. */
+    private fun showPendingChoice() {
+        val candidates = pendingChoice.candidates()
+        if (candidates.isEmpty()) {
+            renderPendingChoice()
+            return
+        }
+        val zone = ZoneId.systemDefault()
+        fun dec(v: BigDecimal?, scale: Int) = v?.setScale(scale, java.math.RoundingMode.HALF_UP)?.toPlainString()?.replace('.', ',') ?: "—"
+        val labels = candidates.map { r ->
+            val color = when {
+                !r.good -> "🔴"
+                r.lowProfit -> "🟡"
+                else -> "🟢"
+            }
+            val time = java.time.Instant.ofEpochMilli(r.timestampMillis).atZone(zone).format(TIME)
+            activity.getString(
+                R.string.choice_row, color, dec(r.fare, 2), dec(r.totalKm, 1), dec(r.pickupKm, 1), dec(r.tripKm, 1),
+                dec(r.valuePerKm, 2), time,
+            )
+        }
+        AlertDialog.Builder(activity)
+            .setTitle(R.string.choice_pending_title)
+            .setItems(labels.toTypedArray()) { _, which ->
+                val id = candidates[which].id
+                io.execute {
+                    val saved = lifecycle.choosePending(id)
+                    main.post {
+                        toast(activity.getString(if (saved != null) R.string.choice_saved else R.string.choice_gone))
+                        refresh()
+                    }
+                }
+            }
+            .setNeutralButton(R.string.choice_none) { _, _ ->
+                io.execute {
+                    lifecycle.discardPending()
+                    main.post { refresh() }
+                }
+            }
+            .setNegativeButton(R.string.diagnostics_close, null)
+            .show()
     }
 
     // ---- Trajetos pendentes (sensor de veículo) ----

@@ -130,6 +130,12 @@
     <string name="trip_notification_text">%1$s–%2$s · Registrar soma no dia; Descartar ignora (ex.: carro do trabalho)</string>
     <string name="trip_keep">Registrar</string>
     <string name="trip_discard">Descartar</string>
+    <string name="choice_pending_banner">⏳ Qual destas você aceitou? %1$d ofertas da Uber chegaram durante a corrida · toque aqui</string>
+    <string name="choice_pending_title">Qual destas você aceitou?</string>
+    <string name="choice_row">%1$s R$ %2$s · %3$s km (%4$s + %5$s) · R$ %6$s/km · %7$s</string>
+    <string name="choice_none">Nenhuma delas</string>
+    <string name="choice_saved">Corrida guardada na aba Corridas</string>
+    <string name="choice_gone">Essa escolha não está mais disponível</string>
     <string name="trip_pending_banner">⏳ %1$d trajeto(s) esperando você decidir · toque aqui</string>
     <string name="trip_pending_title">Trajetos para confirmar</string>
     <string name="trip_row">%1$s km · %2$s %3$s–%4$s</string>

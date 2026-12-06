@@ -45,9 +45,24 @@ class RecordRideUseCase(
                     it.totalKm.compareTo(analysis.metrics.totalKm) == 0 }
             ) return null
 
+            val saved = build(analysis, originalFare, now)
+            repository.add(saved)
+            saved
+        } catch (e: Exception) {
+            logger.error(TAG, "Falha ao guardar corrida no histórico", e)
+            null
+        }
+    }
+
+    /**
+     * Monta a corrida (sem guardar), com os custos de agora. Usado também para as candidatas
+     * de "Qual destas você aceitou?" ([PendingRideChoice]).
+     */
+    fun build(analysis: RideAnalysis, originalFare: BigDecimal? = null, now: Long = nowMillis()): RideRecord {
+            val offer = analysis.offer
             val totalKm = analysis.metrics.totalKm
             val (fuel, maintenance) = RideCosts.of(totalKm, settings.getOperatingCost())
-            val saved = RideRecord(
+            return RideRecord(
                     id = "$now-${offer.platform.name}-${offer.fare.toPlainString()}",
                     timestampMillis = now,
                     platform = offer.platform,
@@ -67,12 +82,6 @@ class RecordRideUseCase(
                     minutes = analysis.time.minutes,
                     minutesEstimated = analysis.time.estimated,
                 )
-            repository.add(saved)
-            saved
-        } catch (e: Exception) {
-            logger.error(TAG, "Falha ao guardar corrida no histórico", e)
-            null
-        }
     }
 
     private companion object {

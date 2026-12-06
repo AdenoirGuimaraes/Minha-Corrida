@@ -25,6 +25,7 @@ class UberOfferParser(private val logger: AppLogger = NoOpLogger) : RideOfferPar
      */
     override fun parse(texts: List<String>): RideOffer? {
         return try {
+            if (isEarningsScreen(texts)) return null
             val reading = readCard(texts) ?: return null
             // O cartão sempre traz as duas distâncias (busca e viagem). Com só uma,
             // a parte de baixo ainda não foi lida: mostrar o R$/km agora daria um valor errado.
@@ -47,7 +48,7 @@ class UberOfferParser(private val logger: AppLogger = NoOpLogger) : RideOfferPar
      * (parte de cima lida, parte de baixo não). O serviço insiste em vez de desistir.
      */
     override fun isPartialOffer(texts: List<String>): Boolean = try {
-        readCard(texts)?.distances?.size == 1
+        !isEarningsScreen(texts) && readCard(texts)?.distances?.size == 1
     } catch (e: Exception) {
         false
     }
@@ -57,6 +58,13 @@ class UberOfferParser(private val logger: AppLogger = NoOpLogger) : RideOfferPar
 
     /** Trecho do cartão: "12 min (6.6 km)" → 6,6 km em 12 min. */
     private data class Leg(val km: BigDecimal, val minutes: Int?)
+
+    /**
+     * Telas de ganhos da Uber (06/12, 19:26): "Histórico de ganhos" lista corridas antigas com
+     * valor e km ("R$ 8,09 · Uber X · 4 min 57 segundos · 1.39 km") e abria cards falsos.
+     */
+    private fun isEarningsScreen(texts: List<String>): Boolean =
+        texts.any { t -> EARNINGS_MARKERS.any { t.contains(it, ignoreCase = true) } }
 
     private fun readCard(texts: List<String>): CardReading? {
         val anchor = distanceAnchor(texts)
@@ -150,7 +158,7 @@ class UberOfferParser(private val logger: AppLogger = NoOpLogger) : RideOfferPar
      * (Não basta ter um "R$" na tela: a tela inicial mostra os ganhos do dia, ex. "R$ 13,92".)
      */
     override fun visualReadingMode(texts: List<String>): VisualReadingMode =
-        if (parse(texts) == null) {
+        if (!isEarningsScreen(texts) && parse(texts) == null) {
             VisualReadingMode.LOWER_SCREEN_CONTINUOUS
         } else {
             VisualReadingMode.NONE
@@ -198,6 +206,12 @@ class UberOfferParser(private val logger: AppLogger = NoOpLogger) : RideOfferPar
     }
 
     private companion object {
+        /** Textos que só existem nas telas de ganhos/histórico, nunca no cartão da oferta. */
+        val EARNINGS_MARKERS = listOf(
+            "Histórico de ganhos", "Seletor de data", "Cancelado pelo usuário", "Detalhes da viagem",
+            "Seus ganhos", "Repasse de ganhos", "Saldo da viagem", "Ver histórico de ganhos",
+        )
+
         const val TAG = "UberOfferParser"
         const val MIN_DIGITS_WITHOUT_COMMA = 3
         const val MAX_DIGITS_WITHOUT_COMMA = 4

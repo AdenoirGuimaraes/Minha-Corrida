@@ -77,6 +77,15 @@ class RideReaderService : AccessibilityService() {
     private var uberCardCountedOcrAt = 0L
     private var ignoredUberCardKey: String? = null
 
+    /** Janela sem nome lida como chamada do Rota 77: posição, leituras sem chamada e a ignorada. */
+    private var rotaCallKey: String? = null
+    private var rotaCallMisses = 0
+    private var rotaCallCountedOcrAt = 0L
+    private var ignoredRotaCallKey: String? = null
+
+    /** Janelas grandes da última vez que nada foi lido (para o diagnóstico só registrar mudanças). */
+    private var unreadWindowsKey: String? = null
+
     // Cartão da Uber lido pela metade (valor + 1 distância): insiste mais rápido e,
     // depois de algumas leituras, amplia o OCR até o fim da tela para pegar a parte de baixo.
     private var uberPartialReads = 0
@@ -287,6 +296,7 @@ class RideReaderService : AccessibilityService() {
         try {
             val target = chooseTarget()
             if (target == null) {
+                recordUnreadWindows()
                 if (currentTarget != null) {
                     container.logger.debug(TAG, "Nenhum app de corrida para ler")
                     currentTarget = null
@@ -316,6 +326,7 @@ class RideReaderService : AccessibilityService() {
                 isApplication = w.type == AccessibilityWindowInfo.TYPE_APPLICATION,
                 left = bounds.left, top = bounds.top, right = bounds.right, bottom = bounds.bottom,
                 title = runCatching { w.title?.toString() }.getOrNull(),
+                isOwnOverlay = w.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY,
             )
         }
         val dm = resources.displayMetrics
@@ -333,10 +344,79 @@ class RideReaderService : AccessibilityService() {
             uberPartialReads = 0
             uberPartialCountedOcrAt = 0L
         }
-        return if (cardKey != null && cardKey == ignoredUberCardKey) {
+        val ignoreCard = cardKey != null && cardKey == ignoredUberCardKey
+        val chosen = if (ignoreCard) {
             priority.choose(snapshots, dm.widthPixels, dm.heightPixels, ignoreUberCard = true, enabledPlatforms = enabled)
         } else {
             withCard
+        }
+        // Chamada do Rota 77 sem nome de app: nova posição zera a contagem; janela ignorada devolve a vez.
+        val rotaKey = chosen?.takeIf { it.source == ReadingTarget.Source.ROTA77_CALL_OCR }?.let { "${it.ocrTopPx}-${it.ocrBottomPx}" }
+        if (rotaKey != rotaCallKey) {
+            rotaCallKey = rotaKey
+            rotaCallMisses = 0
+            rotaCallCountedOcrAt = 0L
+            if (rotaKey == null) ignoredRotaCallKey = null
+        }
+        return if (rotaKey != null && rotaKey == ignoredRotaCallKey) {
+            priority.choose(
+                snapshots, dm.widthPixels, dm.heightPixels,
+                ignoreUberCard = ignoreCard, enabledPlatforms = enabled, ignoreRotaCall = true,
+            )
+        } else {
+            chosen
+        }
+    }
+
+    /**
+     * Nada a ler, mas há janela grande na tela: registra no diagnóstico (uma vez por mudança) o
+     * pacote, o título e o tamanho de cada janela. 06/12: duas chamadas do Rota 77 não deixaram
+     * nenhum rastro no relatório.
+     */
+    private fun recordUnreadWindows() {
+        try {
+            val list = runCatching { windows }.getOrNull() ?: return
+            val height = resources.displayMetrics.heightPixels
+            val bounds = Rect()
+            val big = list.filter { w ->
+                w.getBoundsInScreen(bounds)
+                w.type != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY && bounds.height() >= height / 3
+            }
+            val describe = big.map { w ->
+                w.getBoundsInScreen(bounds)
+                val pkg = runCatching { w.root?.packageName?.toString() }.getOrNull()
+                val title = runCatching { w.title?.toString() }.getOrNull()?.takeIf { it.isNotBlank() }?.let { " \"$it\"" }.orEmpty()
+                "$pkg$title(${windowTypeName(w.type)} y=${bounds.top}–${bounds.bottom})"
+            }
+            val key = describe.joinToString()
+            if (key == unreadWindowsKey) return
+            unreadWindowsKey = key
+            val apps = big.mapNotNull { runCatching { it.root?.packageName?.toString() }.getOrNull() }
+            // Só interessa quando aparece janela sem nome ou de um app de corrida (que não foi lido).
+            val relevant = apps.size < big.size || apps.any { Platform.fromPackage(it) != null }
+            if (!relevant) return
+            container.diagnostics.record(
+                apps.firstOrNull { Platform.fromPackage(it) != null } ?: "desconhecido",
+                "janelas sem leitura: $key",
+                emptyList(), emptyList(), "janela na tela, nada lido", force = true,
+            )
+        } catch (e: Exception) {
+            container.logger.error(TAG, "Falha ao registrar janelas no diagnóstico", e)
+        }
+    }
+
+    /** Chamada do Rota 77 sem nome: depois de várias leituras sem chamada, a janela é ignorada. */
+    private fun countRotaCallResult(analysis: RideAnalysis?) {
+        if (analysis != null) {
+            rotaCallMisses = 0
+            return
+        }
+        if (ocrTakenAtMs == 0L || ocrTakenAtMs == rotaCallCountedOcrAt) return
+        rotaCallCountedOcrAt = ocrTakenAtMs
+        rotaCallMisses++
+        if (rotaCallMisses >= MAX_UBER_CARD_MISSES) {
+            container.logger.debug(TAG, "Janela sem nome não é chamada do Rota 77: ignorada")
+            ignoredRotaCallKey = rotaCallKey
         }
     }
 
@@ -345,9 +425,12 @@ class RideReaderService : AccessibilityService() {
     private fun analyzeScreen(target: ReadingTarget) {
         val pkg = target.packageName
         val isCard = target.source == ReadingTarget.Source.UBER_CARD_OVERLAY
+        val isRotaCall = target.source == ReadingTarget.Source.ROTA77_CALL_OCR
         try {
             val screenTexts = if (isCard) {
                 uberCardTexts()
+            } else if (isRotaCall) {
+                emptyList()
             } else {
                 onlyCardArea(pkg, extractor.extract(foregroundRootOf(pkg) ?: return))
             }
@@ -375,7 +458,7 @@ class RideReaderService : AccessibilityService() {
                     val bottom = if (expand) height else target.ocrBottomPx ?: height
                     requestLowerScreenReading(pkg, top, bottom)
                     // O cartão sobreposto pode não gerar eventos: relê enquanto ele estiver na tela.
-                    if (isCard) handler.postDelayed(pollTask, continuousOcrIntervalMs())
+                    if (isCard || isRotaCall) handler.postDelayed(pollTask, continuousOcrIntervalMs())
                 }
                 VisualReadingMode.NONE -> Unit
             }
@@ -384,6 +467,7 @@ class RideReaderService : AccessibilityService() {
             val partial = analysis == null && mode == VisualReadingMode.LOWER_SCREEN_CONTINUOUS &&
                 container.analyzeScreen.isPartialOffer(pkg, combined)
             if (isCard) countUberCardResult(analysis, partial)
+            if (isRotaCall) countRotaCallResult(analysis)
             val result = when {
                 analysis != null -> container.formatter.headline(analysis)
                 partial -> "cartão Uber incompleto: falta a parte de baixo (leitura ${uberPartialReads.coerceAtLeast(1)})"
@@ -435,6 +519,8 @@ class RideReaderService : AccessibilityService() {
                     "corrida concluída: marcada como realizada"
                 is br.com.minhacorrida.core.usecase.RideLifecycleEvent.CounterOfferSent ->
                     "contraproposta de R$ ${event.fare.toPlainString().replace('.', ',')} enviada: aguardando o passageiro"
+                is br.com.minhacorrida.core.usecase.RideLifecycleEvent.NeedsChoice ->
+                    "corrida em sequência: ${event.count} ofertas possíveis — escolha na aba Corridas"
             }
             container.diagnostics.record(pkg, "acompanhamento da corrida", texts.take(20), emptyList(), summary, force = true)
             if (event is br.com.minhacorrida.core.usecase.RideLifecycleEvent.Completed) announceGoal()

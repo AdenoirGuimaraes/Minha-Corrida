@@ -16,9 +16,14 @@ import java.math.BigDecimal
  * atômica (arquivo temporário + renomear), para não corromper se o app fechar no meio.
  * Uma única instância (AppContainer) é compartilhada pelo serviço e pela tela.
  */
-class JsonFileRideHistoryRepository(context: Context, private val logger: AppLogger) : RideHistoryRepository {
+class JsonFileRideHistoryRepository(
+    context: Context,
+    private val logger: AppLogger,
+    /** Outro arquivo = outra lista (ex.: "corridas_a_escolher.json", fora do histórico). */
+    private val fileName: String = FILE_NAME,
+) : RideHistoryRepository {
 
-    private val file = File(context.applicationContext.filesDir, FILE_NAME)
+    private val file = File(context.applicationContext.filesDir, fileName)
     private val lock = Any()
     private var cache: MutableList<RideRecord>? = null
 
@@ -81,7 +86,7 @@ class JsonFileRideHistoryRepository(context: Context, private val logger: AppLog
         try {
             val array = JSONArray()
             records().forEach { array.put(toJson(it)) }
-            val tmp = File(file.parentFile, "$FILE_NAME.tmp")
+            val tmp = File(file.parentFile, "$fileName.tmp")
             tmp.writeText(array.toString())
             if (!tmp.renameTo(file)) {
                 file.delete()

@@ -102,8 +102,12 @@ class AppContainer(context: Context) {
     /** Botão tocado no pedido do inDrive: refaz o card com o valor tocado (não grava). */
     val inDriveTap = br.com.minhacorrida.core.usecase.InDriveTapUseCase(evaluateRide, settings, logger)
     /** Grava só as corridas confirmadas pela tela do app e marca como realizadas no fim. */
+    /** Corridas da Uber aceitas durante outra, esperando "Qual destas você aceitou?" (aba Corridas). */
+    val pendingRideChoice = br.com.minhacorrida.core.history.PendingRideChoice(
+        JsonFileRideHistoryRepository(context, logger, fileName = "corridas_a_escolher.json"), logger,
+    )
     val rideLifecycle = br.com.minhacorrida.core.usecase.RideLifecycleUseCase(
-        evaluateRide, settings, recordRide, rideHistoryRepository, logger,
+        evaluateRide, settings, recordRide, rideHistoryRepository, logger, pendingRideChoice,
     )
     val diagnosticsReport = br.com.minhacorrida.core.diagnostics.DiagnosticsReportFormatter()
     val rideHistory = RideHistoryUseCase(rideHistoryRepository, settings, logger)

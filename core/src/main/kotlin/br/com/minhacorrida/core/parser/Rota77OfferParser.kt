@@ -38,6 +38,13 @@ class Rota77OfferParser(private val logger: AppLogger = NoOpLogger) : RideOfferP
         null
     }
 
+    /**
+     * Janela do Rota 77 sem texto na acessibilidade (ou chamada sem nome de app): lê por OCR a
+     * metade de baixo da tela, enquanto ela estiver aberta.
+     */
+    override fun visualReadingMode(texts: List<String>): VisualReadingMode =
+        if (texts.none { it.count(Char::isLetter) >= 3 }) VisualReadingMode.LOWER_SCREEN_CONTINUOUS else VisualReadingMode.NONE
+
     private fun parseOffer(lines: List<String>): RideOffer? {
         val fare = lines.firstNotNullOfOrNull { line ->
             FARE.find(line)?.takeUnless { PER_KM.containsMatchIn(line) }?.groupValues?.get(1)?.let(NumberParser::parse)

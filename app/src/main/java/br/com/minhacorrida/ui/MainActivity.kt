@@ -147,6 +147,7 @@ class MainActivity : Activity() {
             container.fuelLog, container.trips, container.parking, container.rideReport,
             "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
             container.dailyCommute, container.commuteChoices, container.offerLogRepository,
+            container.pendingRideChoice, container.rideLifecycle,
         )
         historyScreen.bind()
         backupSection = BackupSection(

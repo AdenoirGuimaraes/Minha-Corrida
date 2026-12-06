@@ -13,6 +13,8 @@ data class WindowSnapshot(
     val bottom: Int,
     /** Título da janela (Android 7+), quando o sistema informa. */
     val title: String? = null,
+    /** Janela do próprio Minha Corrida (card/leitor), que às vezes chega sem nome de app. */
+    val isOwnOverlay: Boolean = false,
 ) {
     val width: Int get() = right - left
     val height: Int get() = bottom - top
@@ -31,11 +33,18 @@ data class ReadingTarget(
 
         /** App de corrida em primeiro plano (tela inteira). */
         FOREGROUND,
+
+        /**
+         * Chamada do Rota 77 que chega sem nome de app (06/12: duas chamadas não apareceram no
+         * relatório). Lida por OCR na faixa [ocrTopPx]–[ocrBottomPx].
+         */
+        ROTA77_CALL_OCR,
     }
 
     fun describe(): String = when (source) {
         Source.UBER_CARD_OVERLAY -> "cartão Uber sobreposto (OCR y=$ocrTopPx–$ocrBottomPx)"
         Source.FOREGROUND -> "$packageName em primeiro plano"
+        Source.ROTA77_CALL_OCR -> "chamada Rota 77 sem nome de app (OCR y=$ocrTopPx–$ocrBottomPx)"
     }
 }
 
@@ -77,6 +86,8 @@ class ReadingPriorityPolicy(
         screenHeight: Int,
         ignoreUberCard: Boolean = false,
         enabledPlatforms: Set<Platform> = Platform.entries.toSet(),
+        /** true para pular a janela sem nome (já lida várias vezes sem chamada). */
+        ignoreRotaCall: Boolean = false,
     ): ReadingTarget? {
         // App desligado nas configurações não é lido (nem gasta OCR).
         if (!ignoreUberCard && Platform.UBER in enabledPlatforms) {
@@ -87,6 +98,7 @@ class ReadingPriorityPolicy(
             windows.firstOrNull { w ->
                 !w.isActive && platformOf(w) == Platform.ROTA77 && w.height >= screenHeight * overlayCallMinHeightRatio
             }?.let { return ReadingTarget(it.packageName!!, ReadingTarget.Source.FOREGROUND) }
+            if (!ignoreRotaCall) anonymousRotaCall(windows, screenHeight)?.let { return it }
         }
 
         return windows
@@ -135,9 +147,27 @@ class ReadingPriorityPolicy(
         return uberOnScreen && w.height >= screenHeight * anonymousCardMinHeightRatio
     }
 
+    /**
+     * Janela grande sem nome de app enquanto a bolha do Rota 77 está na tela: é a chamada (como o
+     * cartão da Uber sem nome, 02/11). Fica de fora a janela do próprio Minha Corrida e as que o
+     * título diz ser de outro app. Lê a metade de baixo, onde ficam valor, distâncias e botões.
+     */
+    private fun anonymousRotaCall(windows: List<WindowSnapshot>, screenHeight: Int): ReadingTarget? {
+        if (windows.none { platformOf(it) == Platform.ROTA77 }) return null
+        val call = windows.firstOrNull { w ->
+            w.packageName == null && !w.isOwnOverlay && w.height >= screenHeight * overlayCallMinHeightRatio &&
+                w.title.let { t -> t.isNullOrBlank() || t.contains("rota", ignoreCase = true) }
+        } ?: return null
+        val top = call.top.coerceAtLeast((screenHeight * lowerScreenStartRatio).toInt())
+        val bottom = call.bottom.coerceAtMost(screenHeight)
+        if (bottom <= top) return null
+        return ReadingTarget(ROTA77_PACKAGE, ReadingTarget.Source.ROTA77_CALL_OCR, top, bottom)
+    }
+
     private fun platformOf(w: WindowSnapshot): Platform? = w.packageName?.let(Platform::fromPackage)
 
     private companion object {
         val UBER_PACKAGE: String = Platform.UBER.packageNames.first()
+        val ROTA77_PACKAGE: String = Platform.ROTA77.packageNames.first()
     }
 }

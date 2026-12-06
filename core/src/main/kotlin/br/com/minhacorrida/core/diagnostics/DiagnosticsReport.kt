@@ -63,9 +63,18 @@ class DiagnosticsSamplingPolicy(
     companion object {
         private val DIGITS = Regex("""\d+""")
 
-        /** Chave da "tela": pacote, resultado e textos sem os números. */
+        /**
+         * Status da Uber que alterna sozinho a cada 1–2 s ("Você está online" ↔ "Procurando viagens"):
+         * não conta como tela nova (06/12: o relatório cobria só 10 minutos).
+         */
+        private val VOLATILE = setOf("Você está online", "Procurando viagens", "Radar de Viagens")
+
+        /**
+         * Chave da "tela": pacote, resultado e textos da acessibilidade sem os números e sem os
+         * status que alternam. O OCR fica de fora: nomes de rua do mapa mudam a cada leitura.
+         */
         fun screenKey(entry: DiagnosticEntry): Int =
-            (listOf(entry.packageName, entry.result) + entry.texts + entry.ocrLines)
+            (listOf(entry.packageName, entry.result) + entry.texts.filter { it.trim() !in VOLATILE })
                 .map { it.replace(DIGITS, "#") }
                 .hashCode()
     }
