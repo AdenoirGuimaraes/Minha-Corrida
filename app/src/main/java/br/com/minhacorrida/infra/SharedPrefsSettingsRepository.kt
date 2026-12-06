@@ -71,11 +71,17 @@ class SharedPrefsSettingsRepository(context: Context) :
 
     override fun getEnabledPlatforms(): Set<Platform> {
         val names = prefs.getStringSet(KEY_PLATFORMS, null) ?: return Platform.entries.toSet()
-        return names.mapNotNull { name -> Platform.entries.firstOrNull { it.name == name } }.toSet()
+        val saved = names.mapNotNull { name -> Platform.entries.firstOrNull { it.name == name } }.toSet()
+        // Apps que entraram depois de o motorista salvar a lista (Rota 77, 0.2.74) vêm ligados.
+        val known = prefs.getStringSet(KEY_PLATFORMS_KNOWN, null) ?: setOf(Platform.UBER.name, Platform.INDRIVE.name, Platform.PARTICULAR.name)
+        return saved + Platform.entries.filter { it.name !in known }
     }
 
     override fun setEnabledPlatforms(platforms: Set<Platform>) {
-        prefs.edit().putStringSet(KEY_PLATFORMS, platforms.map { it.name }.toSet()).apply()
+        prefs.edit()
+            .putStringSet(KEY_PLATFORMS, platforms.map { it.name }.toSet())
+            .putStringSet(KEY_PLATFORMS_KNOWN, Platform.entries.map { it.name }.toSet())
+            .apply()
     }
 
     override fun getInDriveFeePercent(): BigDecimal =
@@ -220,6 +226,7 @@ class SharedPrefsSettingsRepository(context: Context) :
         const val KEY_KM_TRACKING = "km_tracking_enabled"
         const val KEY_DEDUCTIONS = "profit_deductions"
         const val KEY_PROFIT_BANDS = "profit_bands"
+        const val KEY_PLATFORMS_KNOWN = "platforms_known"
         const val KEY_PROFIT_BANDS_ON = "profit_bands_enabled"
         val DEFAULT_INDRIVE_FEE = BigDecimal("10")
         val MAX_FEE = BigDecimal("50")

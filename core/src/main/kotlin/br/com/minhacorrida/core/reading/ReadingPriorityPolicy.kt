@@ -44,8 +44,10 @@ data class ReadingTarget(
  *
  *  1º  Cartão de oferta da Uber em sobreposição: sempre tem preferência, mesmo
  *      com o inDrive (ou qualquer outro app) em primeiro plano.
- *  2º  App de corrida em primeiro plano (ex.: oferta do inDrive em tela inteira).
- *  3º  Nada a ler.
+ *  2º  Chamada do Rota 77 aberta por cima de outro app (ex.: Waze na frente): janela grande do
+ *      Rota 77 que não é a ativa. Lida pela acessibilidade, como em primeiro plano.
+ *  3º  App de corrida em primeiro plano (ex.: oferta do inDrive em tela inteira).
+ *  4º  Nada a ler.
  *
  * O botão flutuante "Uber →" é pequeno e não conta como cartão; o cartão é uma
  * janela larga e alta da Uber que não é a janela ativa. A faixa do OCR é a área
@@ -59,6 +61,8 @@ class ReadingPriorityPolicy(
     private val lowerScreenStartRatio: Double = 0.4,
     private val minOcrTopRatio: Double = 0.2,
     private val anonymousCardMinHeightRatio: Double = 0.5,
+    /** Chamada do Rota 77 por cima de outro app: janela com pelo menos metade da tela. */
+    private val overlayCallMinHeightRatio: Double = 0.5,
 ) {
 
     /**
@@ -77,6 +81,12 @@ class ReadingPriorityPolicy(
         // App desligado nas configurações não é lido (nem gasta OCR).
         if (!ignoreUberCard && Platform.UBER in enabledPlatforms) {
             uberCard(windows, screenWidth, screenHeight)?.let { return it }
+        }
+
+        if (Platform.ROTA77 in enabledPlatforms && screenHeight > 0) {
+            windows.firstOrNull { w ->
+                !w.isActive && platformOf(w) == Platform.ROTA77 && w.height >= screenHeight * overlayCallMinHeightRatio
+            }?.let { return ReadingTarget(it.packageName!!, ReadingTarget.Source.FOREGROUND) }
         }
 
         return windows

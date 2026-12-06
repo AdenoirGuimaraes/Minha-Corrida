@@ -90,7 +90,7 @@ class AppContainer(context: Context) {
     }
     val readingSession: ReadingSession = SharedPrefsReadingSession(context, logger)
     val parserRegistry = ParserRegistry(
-        listOf(UberOfferParser(logger), InDriveOfferParser(logger)),
+        listOf(UberOfferParser(logger), InDriveOfferParser(logger), br.com.minhacorrida.core.parser.Rota77OfferParser(logger)),
     )
     val analyzeScreen = AnalyzeScreenUseCase(parserRegistry, CalculateRideMetricsUseCase(), settings, logger)
     val formatter = RideAnalysisFormatter()

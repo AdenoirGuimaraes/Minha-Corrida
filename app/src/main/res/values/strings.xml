@@ -47,6 +47,8 @@
     <string name="voice_label">Falar \"Aceitar corrida\" nas corridas verdes</string>
     <string name="app_uber">Uber</string>
     <string name="app_indrive">inDrive</string>
+    <string name="app_rota77">Rota 77</string>
+    <string name="hist_manual_fee_rota77">Rota 77: o valor da chamada já é o seu ganho (sem desconto).</string>
     <string name="tab_settings">Configurações</string>
     <string name="tab_simulator">Simulador</string>
     <string name="tab_history">Corridas</string>

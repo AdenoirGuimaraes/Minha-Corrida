@@ -691,8 +691,21 @@ class RideReaderService : AccessibilityService() {
                 window.type == AccessibilityWindowInfo.TYPE_APPLICATION &&
                     window.isActive &&
                     window.root?.packageName?.toString() == pkg
-            }?.root
+            }?.root ?: overlayCallRootOf(pkg)
         }.getOrNull()
+    }
+
+    /**
+     * Rota 77 (06/12): a chamada abre por cima de outro app (Waze) sem ser a janela ativa.
+     * Pega a maior janela do Rota 77 na tela.
+     */
+    private fun overlayCallRootOf(pkg: String): AccessibilityNodeInfo? {
+        if (Platform.fromPackage(pkg) != Platform.ROTA77) return null
+        val bounds = Rect()
+        return windows
+            .filter { it.root?.packageName?.toString() == pkg }
+            .maxByOrNull { it.getBoundsInScreen(bounds); bounds.height() }
+            ?.root
     }
 
     /**

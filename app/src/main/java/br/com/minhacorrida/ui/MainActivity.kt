@@ -98,6 +98,7 @@ class MainActivity : Activity() {
     // Checklist.
     private lateinit var cbUber: CheckBox
     private lateinit var cbInDrive: CheckBox
+    private lateinit var cbRota77: CheckBox
     private lateinit var cbVoice: CheckBox
     private lateinit var cbGoalVoice: CheckBox
 
@@ -265,6 +266,7 @@ class MainActivity : Activity() {
         tvCostSummary = findViewById(R.id.tvCostSummary)
         cbUber = findViewById(R.id.cbUber)
         cbInDrive = findViewById(R.id.cbInDrive)
+        cbRota77 = findViewById(R.id.cbRota77)
         cbVoice = findViewById(R.id.cbVoice)
         cbGoalVoice = findViewById(R.id.cbGoalVoice)
         // Depois de todos os campos encontrados: vírgula automática.
@@ -337,7 +339,11 @@ class MainActivity : Activity() {
                 showPreviewMessage(getString(R.string.preview_invalid))
                 return
             }
-            val platform = if (rbSimInDrive.isChecked) Platform.INDRIVE else Platform.UBER
+            val platform = when {
+                rbSimInDrive.isChecked -> Platform.INDRIVE
+                findViewById<android.widget.RadioButton>(R.id.rbSimRota77).isChecked -> Platform.ROTA77
+                else -> Platform.UBER
+            }
             // Minutos totais (busca + viagem) digitados; vazio = estimados pelos km.
             val minutes = nonNegativeOrNull(etSimMinutes)?.setScale(0, java.math.RoundingMode.HALF_UP)?.toInt()?.takeIf { it > 0 }
             val offer = RideOffer(
@@ -434,6 +440,7 @@ class MainActivity : Activity() {
         val platforms = settings.getEnabledPlatforms()
         cbUber.isChecked = Platform.UBER in platforms
         cbInDrive.isChecked = Platform.INDRIVE in platforms
+        cbRota77.isChecked = Platform.ROTA77 in platforms
         cbVoice.isChecked = settings.isVoiceEnabled()
         cbGoalVoice.isChecked = settings.isGoalVoiceEnabled()
     }
@@ -486,6 +493,7 @@ class MainActivity : Activity() {
             val platforms = buildSet {
                 if (cbUber.isChecked) add(Platform.UBER)
                 if (cbInDrive.isChecked) add(Platform.INDRIVE)
+                if (cbRota77.isChecked) add(Platform.ROTA77)
             }
             if (platforms.isEmpty()) {
                 toast(getString(R.string.invalid_platforms))

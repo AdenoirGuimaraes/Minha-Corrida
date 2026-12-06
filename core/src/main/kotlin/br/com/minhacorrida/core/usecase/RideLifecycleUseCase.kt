@@ -51,6 +51,11 @@ sealed class RideLifecycleEvent {
  * inDrive (22/11): corrida anterior sem a tela de avaliação ficava "em andamento" e bloqueava a
  * seguinte (R$ 34 · PIX não gravada; a avaliação dela marcou a anterior). Outra linha de valor na
  * tela da corrida, ou contraproposta nova, libera a anterior.
+ *
+ * Rota 77 (prints de 06/12): confirmada nas telas da corrida aceita ("Vá até Gisele", "Aguarde o
+ * passageiro", "Vá até o destino") com "OS: 801566697"; a chamada lida tem o mesmo número, então
+ * outra chamada não vira esta corrida. Pode ser aceita pela aba Pendentes minutos depois (15 min).
+ * Concluída em "Valor a ser cobrado" (depois de "Finalizar e cobrar") ou "Avalie o passageiro".
  */
 class RideLifecycleUseCase(
     private val evaluate: EvaluateRideUseCase,
@@ -86,6 +91,7 @@ class RideLifecycleUseCase(
         when (platform) {
             Platform.UBER -> uberScreen(lines)
             Platform.INDRIVE -> inDriveScreen(lines)
+            Platform.ROTA77 -> rota77Screen(lines)
             else -> null
         }
     } catch (e: Exception) {
@@ -104,6 +110,7 @@ class RideLifecycleUseCase(
         val done = when (platform) {
             Platform.UBER -> isUberEnd(t)
             Platform.INDRIVE -> INDRIVE_DONE.containsMatchIn(t)
+            Platform.ROTA77 -> ROTA77_DONE.matches(t)
             else -> false
         }
         if (done && t.isNotEmpty()) complete(platform) else null
@@ -152,6 +159,27 @@ class RideLifecycleUseCase(
         }
         val fare = NumberParser.parse(INDRIVE_RIDE_FARE.find(fareLine)!!.groupValues[1]) ?: return null
         return confirm(Platform.INDRIVE, key = fareLine, fare = fare)
+    }
+
+    // ---- Rota 77 ----
+
+    private fun rota77Screen(lines: List<String>): RideLifecycleEvent? {
+        if (lines.any { ROTA77_DONE.matches(it) }) return complete(Platform.ROTA77)
+        val inRide = lines.any { line -> ROTA77_RIDE_MARKERS.any { line.startsWith(it, ignoreCase = true) } }
+        val os = lines.firstNotNullOfOrNull { ROTA77_OS.find(it)?.groupValues?.get(1) }
+        if (!inRide || os == null) return null
+        val current = active[Platform.ROTA77]
+        if (current != null) {
+            if (current.key == os) return null // mesma corrida em andamento
+            releaseUnfinished(Platform.ROTA77, "outra corrida na tela (OS $os)")
+        }
+        // A chamada lida tem o número da OS: outra chamada (recusada) não vira esta corrida.
+        val seenId = lastOffer[Platform.ROTA77]?.analysis?.offer?.rideId
+        if (seenId != null && seenId != os) {
+            logger.warn(TAG, "ROTA77: OS $os confirmada, mas a última chamada lida foi a OS $seenId")
+            lastOffer.remove(Platform.ROTA77)
+        }
+        return confirm(Platform.ROTA77, key = os, fare = null)
     }
 
     // ---- Comum ----
@@ -212,8 +240,11 @@ class RideLifecycleUseCase(
     private fun currentRules() = RideRules.from(settings)
 
     /** Prazo entre o pedido lido e a confirmação: Uber 1 min; inDrive 10 min (o passageiro demora). */
-    private fun offerMaxAge(platform: Platform): Long =
-        if (platform == Platform.UBER) UBER_OFFER_MAX_AGE_MS else OFFER_MAX_AGE_MS
+    private fun offerMaxAge(platform: Platform): Long = when (platform) {
+        Platform.UBER -> UBER_OFFER_MAX_AGE_MS
+        Platform.ROTA77 -> ROTA77_OFFER_MAX_AGE_MS
+        else -> OFFER_MAX_AGE_MS
+    }
 
     private companion object {
         const val TAG = "RideLifecycle"
@@ -224,6 +255,17 @@ class RideLifecycleUseCase(
         /** Uber: a oferta dura ~15 s e "Encontro com" vem logo após o aceite (corrida de 19/11 20:23). */
         const val UBER_OFFER_MAX_AGE_MS = 60_000L
         const val ACTIVE_MAX_AGE_MS = 3 * 60 * 60_000L
+
+        /** Rota 77: a chamada pode ficar nos Pendentes e ser aceita depois (a OS confere a corrida). */
+        const val ROTA77_OFFER_MAX_AGE_MS = 15 * 60_000L
+
+        // Rota 77 (prints de 06/12). "Finalize para ver o valor a ser cobrado" (em viagem) não conta:
+        // só a linha inteira "Valor a ser cobrado" (resumo depois de finalizar) ou a avaliação.
+        val ROTA77_DONE = Regex("""(?i)^(valor a ser cobrado|avalie o passageiro)$""")
+        val ROTA77_OS = Regex("""OS:\s*(\d{6,})""")
+        val ROTA77_RIDE_MARKERS = listOf(
+            "Vá até", "Aguarde o passageiro", "Cheguei ao local", "Iniciar corrida", "Finalizar e cobrar",
+        )
 
         // Uber (relatório de 09/11 18:49–19:00). OCR às vezes junta lixo antes ("Oo Encontro com").
         val UBER_RIDE = Regex("""(?i)(^|\s)(?:encontro com|destino de)\s+(\p{L}[\p{L} .'-]{0,40})$""")

@@ -477,6 +477,11 @@
                         style="@style/CheckItem"
                         android:text="@string/app_indrive" />
 
+                    <CheckBox
+                        android:id="@+id/cbRota77"
+                        style="@style/CheckItem"
+                        android:text="@string/app_rota77" />
+
                     <TextView
                         style="@style/SectionTitle"
                         android:layout_marginTop="12dp"
@@ -659,6 +664,11 @@
                                 android:id="@+id/rbSimInDrive"
                                 style="@style/RadioItem"
                                 android:text="@string/app_indrive" />
+
+                            <RadioButton
+                                android:id="@+id/rbSimRota77"
+                                style="@style/RadioItem"
+                                android:text="@string/app_rota77" />
                         </RadioGroup>
 
                         <LinearLayout

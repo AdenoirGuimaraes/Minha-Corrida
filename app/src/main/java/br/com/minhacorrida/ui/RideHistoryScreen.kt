@@ -146,7 +146,7 @@ class RideHistoryScreen(
             setText(LocalTime.now().format(TIME))
         }
         // Escolha do app: decide a taxa descontada (só o inDrive tem).
-        val platforms = listOf(Platform.PARTICULAR, Platform.UBER, Platform.INDRIVE)
+        val platforms = listOf(Platform.PARTICULAR, Platform.UBER, Platform.INDRIVE, Platform.ROTA77)
         val rgPlatform = android.widget.RadioGroup(activity).apply {
             orientation = android.widget.RadioGroup.HORIZONTAL
             platforms.forEachIndexed { index, platform ->
@@ -221,6 +221,7 @@ class RideHistoryScreen(
             settings.getInDriveFeePercent().stripTrailingZeros().toPlainString().replace('.', ','),
         )
         Platform.UBER -> activity.getString(R.string.hist_manual_fee_uber)
+        Platform.ROTA77 -> activity.getString(R.string.hist_manual_fee_rota77)
         else -> activity.getString(R.string.hist_manual_fee_none)
     }
 

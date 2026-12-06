@@ -134,6 +134,8 @@ class RideCardBinder(private val formatter: RideAnalysisFormatter) {
     private fun brandColors(platform: Platform): BrandColors = when (platform) {
         Platform.UBER -> BrandColors(background = UBER_BLACK, text = WHITE)
         Platform.INDRIVE -> BrandColors(background = INDRIVE_LIME, text = BLACK)
+        // Rota 77: laranja do logo com letras pretas.
+        Platform.ROTA77 -> BrandColors(background = ROTA77_ORANGE, text = BLACK)
         Platform.PARTICULAR -> BrandColors(background = PARTICULAR_YELLOW, text = BLACK)
     }
 
@@ -144,6 +146,7 @@ class RideCardBinder(private val formatter: RideAnalysisFormatter) {
         const val COLOR_LOW_PROFIT = 0xF0B8860B.toInt()
         const val UBER_BLACK = 0xFF000000.toInt()
         const val INDRIVE_LIME = 0xFFC1F11D.toInt()
+        const val ROTA77_ORANGE = 0xFFF5A623.toInt()
         const val PARTICULAR_YELLOW = 0xFFFFC107.toInt()
         const val WHITE = 0xFFFFFFFF.toInt()
         const val BLACK = 0xFF000000.toInt()
