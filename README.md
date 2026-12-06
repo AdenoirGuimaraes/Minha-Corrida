@@ -232,6 +232,16 @@ configurado). No inDrive os valores são calculados sobre o Mín. verde arredond
 O "~X km" do cartão é a distância ATÉ o passageiro (bolha azul, ponto A); a outra bolha (verde, ponto B)
 é a viagem. Antes saíam trocadas no card (o total, o R$/km, o lucro e a cor não mudavam).
 
+## Rota 77 na sobreposição sem nome (0.2.77)
+
+- Relatório de 06/12 20:04: a chamada do Rota 77 aparece na MESMA janela sem nome (y=101–2205) do cartão da Uber
+  e a bolha do Rota 77 some da lista de janelas durante a chamada. Antes a janela era tratada só como cartão da
+  Uber, ignorada depois de 4 leituras e a chamada nunca era lida.
+- Agora: a sobreposição sem nome tenta o leitor da Uber e, se não for Uber, o do Rota 77; o leitor da Uber recusa
+  telas com "Ver rota", "Embarque", "PromoX" ou número de OS; a decisão de ignorar vale só 12 s; o OCR da
+  sobreposição em tela cheia começa em 25% da altura (o valor do Rota 77 fica a ~30%); a regra da janela sem nome
+  do Rota 77 não exige mais a bolha. 0.2.76 falhou num teste e não foi lançada.
+
 ## Corrida aceita durante outra, Rota 77 sem nome e diagnóstico (0.2.75)
 
 - Uber: ofertas lidas durante uma corrida em andamento ficam guardadas (até 8, por 30 min). No "Encontro com…"
