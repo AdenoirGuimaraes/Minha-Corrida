@@ -99,8 +99,13 @@ class ReadingPriorityPolicyTest {
 
     @Test
     fun `janela sem nome sem a Uber aberta nao e cartao`() {
-        val t = policy.choose(listOf(anonymousCard, inDrive2), w, h2)!!
+        // Com o Rota 77 desligado, a janela sem nome não é lida: vale o app da frente.
+        val noRota = setOf(br.com.minhacorrida.core.model.Platform.UBER, br.com.minhacorrida.core.model.Platform.INDRIVE)
+        val t = policy.choose(listOf(anonymousCard, inDrive2), w, h2, enabledPlatforms = noRota)!!
         assertEquals(Source.FOREGROUND, t.source)
+        // Com o Rota 77 ligado, pode ser a chamada dele (06/12): OCR; ignorada, volta ao app da frente.
+        assertEquals(Source.ROTA77_CALL_OCR, policy.choose(listOf(anonymousCard, inDrive2), w, h2)!!.source)
+        assertEquals(Source.FOREGROUND, policy.choose(listOf(anonymousCard, inDrive2), w, h2, ignoreRotaCall = true)!!.source)
     }
 
     @Test
