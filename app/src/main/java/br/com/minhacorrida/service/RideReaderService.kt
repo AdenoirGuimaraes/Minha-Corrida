@@ -77,6 +77,9 @@ class RideReaderService : AccessibilityService() {
     private var uberCardCountedOcrAt = 0L
     private var ignoredUberCardKey: String? = null
 
+    /** Quando a sobreposição sem nome foi ignorada: depois de [IGNORE_CARD_MS] volta a ser lida. */
+    private var ignoredUberCardAtMs = 0L
+
     /** Janela sem nome lida como chamada do Rota 77: posição, leituras sem chamada e a ignorada. */
     private var rotaCallKey: String? = null
     private var rotaCallMisses = 0
@@ -344,6 +347,12 @@ class RideReaderService : AccessibilityService() {
             uberPartialReads = 0
             uberPartialCountedOcrAt = 0L
         }
+        // 06/12 20:04: a chamada do Rota 77 usa a mesma janela sem nome (mesmo tamanho) do cartão da Uber.
+        // Ignorada para sempre, a chamada seguinte nem era lida: a decisão vale só por alguns segundos.
+        if (ignoredUberCardKey != null && System.currentTimeMillis() - ignoredUberCardAtMs > IGNORE_CARD_MS) {
+            ignoredUberCardKey = null
+            uberCardMisses = 0
+        }
         val ignoreCard = cardKey != null && cardKey == ignoredUberCardKey
         val chosen = if (ignoreCard) {
             priority.choose(snapshots, dm.widthPixels, dm.heightPixels, ignoreUberCard = true, enabledPlatforms = enabled)
@@ -463,7 +472,9 @@ class RideReaderService : AccessibilityService() {
                 VisualReadingMode.NONE -> Unit
             }
 
+            // Sobreposição sem nome: pode ser o cartão da Uber OU a chamada do Rota 77 (mesma janela, 06/12).
             val analysis = container.analyzeScreen.analyze(pkg, combined)
+                ?: if (isCard) container.analyzeScreen.analyze(ROTA77_PACKAGE, combined) else null
             val partial = analysis == null && mode == VisualReadingMode.LOWER_SCREEN_CONTINUOUS &&
                 container.analyzeScreen.isPartialOffer(pkg, combined)
             if (isCard) countUberCardResult(analysis, partial)
@@ -474,7 +485,9 @@ class RideReaderService : AccessibilityService() {
                 else -> "nenhuma oferta reconhecida"
             }
             recordDiagnostics(target, texts, result)
-            followRide(pkg, analysis, combined)
+            // Chamada do Rota 77 lida na sobreposição: o acompanhamento é do Rota 77.
+            val ridePkg = if (analysis?.offer?.platform == Platform.ROTA77) ROTA77_PACKAGE else pkg
+            followRide(ridePkg, analysis, combined)
             showOrHide(analysis)
         } catch (e: Exception) {
             container.logger.error(TAG, "Erro ao analisar a tela de $pkg", e)
@@ -555,6 +568,7 @@ class RideReaderService : AccessibilityService() {
         if (uberCardMisses >= MAX_UBER_CARD_MISSES) {
             container.logger.debug(TAG, "Sobreposição da Uber sem oferta: devolvendo a leitura ao app da frente")
             ignoredUberCardKey = uberCardKey
+            ignoredUberCardAtMs = System.currentTimeMillis()
             handler.removeCallbacks(analyzeTask)
             handler.post(analyzeTask)
         }
@@ -858,6 +872,10 @@ class RideReaderService : AccessibilityService() {
         const val CONTINUOUS_OCR_MAX_AGE_MS = 3_000L
         const val LOWER_SCREEN_START_RATIO = 0.4
         const val MAX_UBER_CARD_MISSES = 4
+
+        /** Sobreposição sem nome ignorada volta a ser lida depois disso (pode ser outra chamada). */
+        const val IGNORE_CARD_MS = 12_000L
+        val ROTA77_PACKAGE: String = Platform.ROTA77.packageNames.first()
         const val PARTIAL_OCR_INTERVAL_MS = 500L
         const val PARTIAL_EXPAND_AFTER = 2
         const val MAX_PARTIAL_READS = 10

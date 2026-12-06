@@ -67,7 +67,11 @@ class ReadingPriorityPolicy(
     private val minCardHeightRatio: Double = 0.18,
     private val minCardWidthRatio: Double = 0.5,
     private val fullScreenRatio: Double = 0.85,
-    private val lowerScreenStartRatio: Double = 0.4,
+    /**
+     * Sobreposição do tamanho da tela: OCR a partir de 25% da altura (era 40%). 06/12: a chamada do
+     * Rota 77 vem na MESMA janela sem nome do cartão da Uber (y=101–2205) e o valor dela fica a ~30%.
+     */
+    private val lowerScreenStartRatio: Double = 0.25,
     private val minOcrTopRatio: Double = 0.2,
     private val anonymousCardMinHeightRatio: Double = 0.5,
     /** Chamada do Rota 77 por cima de outro app: janela com pelo menos metade da tela. */
@@ -148,12 +152,12 @@ class ReadingPriorityPolicy(
     }
 
     /**
-     * Janela grande sem nome de app enquanto a bolha do Rota 77 está na tela: é a chamada (como o
+     * Janela grande sem nome de app (sem a Uber na tela): pode ser a chamada do Rota 77 (como o
      * cartão da Uber sem nome, 02/11). Fica de fora a janela do próprio Minha Corrida e as que o
      * título diz ser de outro app. Lê a metade de baixo, onde ficam valor, distâncias e botões.
      */
     private fun anonymousRotaCall(windows: List<WindowSnapshot>, screenHeight: Int): ReadingTarget? {
-        if (windows.none { platformOf(it) == Platform.ROTA77 }) return null
+        // 06/12 20:04: durante a chamada a bolha do Rota 77 SOME da lista de janelas — não dá para exigi-la.
         val call = windows.firstOrNull { w ->
             w.packageName == null && !w.isOwnOverlay && w.height >= screenHeight * overlayCallMinHeightRatio &&
                 w.title.let { t -> t.isNullOrBlank() || t.contains("rota", ignoreCase = true) }

@@ -136,9 +136,10 @@ class ChainedRideTest {
         val target = assertNotNull(policy.choose(listOf(waze, bubble, call), 1080, 2340))
         assertEquals(ReadingTarget.Source.ROTA77_CALL_OCR, target.source)
         assertEquals("br.com.rota77.taxi.drivermachine", target.packageName)
-        assertEquals(936, target.ocrTopPx)
-        // Sem a bolha, janela do próprio Minha Corrida, título de outro app ou janela ignorada: nada.
-        assertNull(policy.choose(listOf(waze, call), 1080, 2340))
+        assertEquals(585, target.ocrTopPx)
+        // A bolha some durante a chamada (06/12 20:04): continua valendo.
+        assertEquals(ReadingTarget.Source.ROTA77_CALL_OCR, policy.choose(listOf(waze, call), 1080, 2340)?.source)
+        // Janela do próprio Minha Corrida, título de outro app ou janela ignorada: nada.
         assertNull(policy.choose(listOf(waze, bubble, call.copy(isOwnOverlay = true)), 1080, 2340))
         assertNull(policy.choose(listOf(waze, bubble, call.copy(title = "Uber Driver")), 1080, 2340))
         assertNull(policy.choose(listOf(waze, bubble, call), 1080, 2340, ignoreRotaCall = true))
@@ -154,5 +155,26 @@ class ChainedRideTest {
             DiagnosticsSamplingPolicy.screenKey(entry("Você está online", "Praça")),
             DiagnosticsSamplingPolicy.screenKey(entry("Procurando viagens", "Pra")),
         )
+    }
+
+    /** OCR da chamada do Rota 77 na sobreposição sem nome (print de 06/12 20:04, OS 801635474). */
+    private val rotaCallOcr = listOf(
+        "várias: grava a que tiver a distância", "Ver rota", "R$ 17,17", "R$ 2,85 por km", "1.2x",
+        "Embarque - (2,77 km)", "R. Carlos de Mesquita, 26 - São", "Paulo",
+        "Destino - (3,27 km)7 min", "Sintonia Feminina Moda Íntima,", "Rua João José Godinho - Centro,", "Lages",
+        "77 PromoX - Econômico", "Maquininha de", "Recusar", "Aceitar", "1", "#801635474",
+    )
+
+    @Test
+    fun `chamada do Rota 77 na sobreposicao sem nome nao vira oferta da Uber`() {
+        assertNull(UberOfferParser().parse(rotaCallOcr))
+        assertFalse(UberOfferParser().isPartialOffer(rotaCallOcr))
+        val offer = assertNotNull(br.com.minhacorrida.core.parser.Rota77OfferParser().parse(rotaCallOcr))
+        assertEquals(BigDecimal("17.17"), offer.fare)
+        assertEquals(BigDecimal("2.77"), offer.pickupKm)
+        assertEquals(BigDecimal("3.27"), offer.tripKm)
+        assertEquals(7, offer.tripMinutes)
+        assertEquals("801635474", offer.rideId)
+        assertEquals("Centro", offer.destination?.neighborhood)
     }
 }

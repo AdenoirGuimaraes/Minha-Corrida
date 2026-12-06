@@ -59,7 +59,7 @@ class ReadingPriorityPolicyTest {
     fun `sobreposicao do tamanho da tela le so a metade de baixo`() {
         val full = WindowSnapshot("com.ubercab.driver", false, false, 0, 0, w, h)
         val t = policy.choose(listOf(full, inDriveFront), w, h)!!
-        assertEquals((h * 0.4).toInt(), t.ocrTopPx)
+        assertEquals((h * 0.25).toInt(), t.ocrTopPx)
         assertEquals(h, t.ocrBottomPx)
     }
 
@@ -93,7 +93,7 @@ class ReadingPriorityPolicyTest {
         val t = policy.choose(listOf(uberBubble2, anonymousCard, inDrive2), w, h2)!!
         assertEquals(Source.UBER_CARD_OVERLAY, t.source)
         assertEquals("com.ubercab.driver", t.packageName)
-        assertEquals((h2 * 0.4).toInt(), t.ocrTopPx) // tela cheia: lê a metade de baixo
+        assertEquals((h2 * 0.25).toInt(), t.ocrTopPx) // tela cheia: lê a partir de 25% (valor do Rota 77)
         assertEquals(2205, t.ocrBottomPx)
     }
 

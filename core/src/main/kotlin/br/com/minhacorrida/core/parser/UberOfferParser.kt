@@ -64,7 +64,7 @@ class UberOfferParser(private val logger: AppLogger = NoOpLogger) : RideOfferPar
      * valor e km ("R$ 8,09 · Uber X · 4 min 57 segundos · 1.39 km") e abria cards falsos.
      */
     private fun isEarningsScreen(texts: List<String>): Boolean =
-        texts.any { t -> EARNINGS_MARKERS.any { t.contains(it, ignoreCase = true) } }
+        texts.any { t -> EARNINGS_MARKERS.any { t.contains(it, ignoreCase = true) } || ROTA77_ID.containsMatchIn(t) }
 
     private fun readCard(texts: List<String>): CardReading? {
         val anchor = distanceAnchor(texts)
@@ -210,7 +210,12 @@ class UberOfferParser(private val logger: AppLogger = NoOpLogger) : RideOfferPar
         val EARNINGS_MARKERS = listOf(
             "Histórico de ganhos", "Seletor de data", "Cancelado pelo usuário", "Detalhes da viagem",
             "Seus ganhos", "Repasse de ganhos", "Saldo da viagem", "Ver histórico de ganhos",
+            // Chamada do Rota 77 lida na mesma sobreposição sem nome (06/12): não é da Uber.
+            "Ver rota", "Embarque", "PromoX", "Rota77",
         )
+
+        /** Número da chamada do Rota 77 ("#801635474", "OS 801566697"). */
+        val ROTA77_ID = Regex("""(?:^#|\bOS:?\s*)\d{6,}""")
 
         const val TAG = "UberOfferParser"
         const val MIN_DIGITS_WITHOUT_COMMA = 3
