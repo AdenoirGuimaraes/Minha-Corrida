@@ -232,6 +232,17 @@ configurado). No inDrive os valores são calculados sobre o Mín. verde arredond
 O "~X km" do cartão é a distância ATÉ o passageiro (bolha azul, ponto A); a outra bolha (verde, ponto B)
 é a viagem. Antes saíam trocadas no card (o total, o R$/km, o lucro e a cor não mudavam).
 
+## Rota 77 (0.2.74)
+
+- Pacote `br.com.rota77.taxi.drivermachine`; liga/desliga em Configurações → Apps lidos (vem ligado). Card com faixa laranja.
+- Chamada lida pela acessibilidade nas três telas (prints de 06/12): por cima de outro app (ex.: Waze), com o
+  Rota 77 aberto e na aba Pendentes / Detalhes da corrida. Valor, "(2,58 km)" busca, "(2,86 km)" viagem, "6 min",
+  nota, destino ("… - Coral, Lages") e o número da OS. O valor da chamada já é o ganho do motorista (o app mostra
+  R$ 13,00 = R$ 2,39/km; o passageiro paga R$ 16,20): nada é descontado.
+- Corrida gravada em "Vá até <passageiro>" / "Aguarde o passageiro" / "Vá até o destino" com a mesma OS da chamada
+  (até 15 min, para aceitar pelos Pendentes); realizada em "Valor a ser cobrado" ou "Avalie o passageiro".
+- Registrar Corrida e o simulador têm o Rota 77.
+
 ## Lucro mínimo por faixa de km (0.2.73)
 
 - Configurações → "Lucro mínimo por faixa de km (busca + viagem)" (ligado por padrão): uma linha por faixa,
