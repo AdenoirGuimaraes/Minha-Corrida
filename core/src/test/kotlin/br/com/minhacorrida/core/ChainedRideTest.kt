@@ -89,10 +89,10 @@ class ChainedRideTest {
     fun `escolha durante a corrida e marcada realizada na avaliacao`() {
         franWithThreeOffers()
         lifecycle.onScreen(Platform.UBER, encontro("Gisele", "9,9 km"))
-        val id = pending.candidates().last().id
-        assertFalse(assertNotNull(lifecycle.choosePending(id)).done)
+        val chosen = assertNotNull(lifecycle.choosePending(pending.candidates().last().id))
+        assertFalse(chosen.done)
         assertIs<RideLifecycleEvent.Completed>(lifecycle.onTap(Platform.UBER, "Avaliar usuário"))
-        assertTrue(repo.findById(id)!!.done)
+        assertTrue(repo.findById(chosen.id)!!.done)
     }
 
     @Test
@@ -180,17 +180,20 @@ class ChainedRideTest {
 
     @Test
     fun `oferta lida sem corrida em andamento e a aceita mesmo com ofertas antigas na fila`() {
-        // 13/12: corrida anterior ficou "em andamento" (fim não visto) e juntou 8 ofertas na fila.
-        franWithThreeOffers()
-        // Uber livre ("Procurando viagens") libera; a R$ 24,00 é lida e aceita logo em seguida.
-        lifecycle.onOffer(offer("9.00", "2.0", "2.0"))
-        lifecycle.onScreen(Platform.UBER, encontro("Ana", "2,0 km"))
+        // 13/12: o fim da corrida anterior não foi visto e ela ficou "em andamento", juntando ofertas.
+        lifecycle.onOffer(offer("10.04", "0.9", "1.2"))
+        assertIs<RideLifecycleEvent.Confirmed>(lifecycle.onScreen(Platform.UBER, encontro("fran", "0,9 km")))
+        lifecycle.onOffer(offer("8.00", "1.7", "1.2"))
+        lifecycle.onOffer(offer("11.03", "3.7", "4.4"))
+        // Uber livre ("Procurando viagens") libera a corrida presa.
+        now += 5 * 60_000L
         assertNull(lifecycle.onScreen(Platform.UBER, listOf("Você está online", "Procurando viagens")))
-        now += 10 * 60_000L
+        // A R$ 24,00 é lida e aceita logo em seguida: vale direto, sem empate.
         lifecycle.onOffer(offer("24.00", "1.5", "4.0"))
         now += 20_000L
         val event = assertIs<RideLifecycleEvent.Confirmed>(lifecycle.onScreen(Platform.UBER, encontro("Bia", "1,5 km")))
         assertEquals(0, BigDecimal("24.00").compareTo(event.record.fare))
+        assertTrue(pending.candidates().isEmpty())
     }
 
     @Test
