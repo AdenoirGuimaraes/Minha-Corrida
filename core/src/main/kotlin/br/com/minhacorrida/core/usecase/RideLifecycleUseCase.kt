@@ -71,7 +71,8 @@ class RideLifecycleUseCase(
     private val pending: PendingRideChoice? = null,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
-    private data class Seen(val analysis: RideAnalysis, val atMillis: Long)
+    /** @property duringRide lida com outra corrida da Uber em andamento (pode ser a próxima, em sequência). */
+    private data class Seen(val analysis: RideAnalysis, val atMillis: Long, val duringRide: Boolean = false)
     private data class Active(val recordId: String?, val key: String, val sinceMillis: Long)
 
     private val lastOffer = mutableMapOf<Platform, Seen>()
@@ -79,8 +80,9 @@ class RideLifecycleUseCase(
     /** Ofertas da Uber lidas durante uma corrida em andamento: uma delas pode ter sido aceita em sequência. */
     private val duringRide = mutableListOf<Seen>()
 
-    /** Passageiro da corrida esperando a escolha na aba Corridas. */
+    /** Passageiro e grupo da corrida esperando a escolha na aba Corridas. */
     private var pendingKey: String? = null
+    private var pendingGroup: String? = null
     private val active = mutableMapOf<Platform, Active>()
 
     /** Última contraproposta avisada por app: a tela "aguardando" se repete a cada segundo. */
@@ -89,9 +91,10 @@ class RideLifecycleUseCase(
     /** Pedido lido na tela (card mostrado). Durante uma corrida, também é guardado: pode ser a próxima. */
     @Synchronized
     fun onOffer(analysis: RideAnalysis) {
-        val seen = Seen(analysis, clock())
+        val inRide = analysis.offer.platform == Platform.UBER && active[Platform.UBER] != null
+        val seen = Seen(analysis, clock(), duringRide = inRide)
         lastOffer[analysis.offer.platform] = seen
-        if (analysis.offer.platform == Platform.UBER && active[Platform.UBER] != null) {
+        if (inRide) {
             // A mesma oferta é lida várias vezes por segundo: guarda uma vez (a leitura mais nova).
             duringRide.removeAll { it.analysis.offer.sameRideAs(analysis.offer) }
             duringRide += seen
@@ -144,6 +147,12 @@ class RideLifecycleUseCase(
 
     private fun uberScreen(lines: List<String>): RideLifecycleEvent? {
         if (lines.any { isUberEnd(it) }) return complete(Platform.UBER)
+        // "Procurando viagens" = Uber livre: a corrida "em andamento" acabou sem o fim visto (13/12).
+        // Sem isso, as ofertas seguintes contavam como "durante a corrida" e viravam empate.
+        if (lines.any { UBER_IDLE.matches(it.trim()) } && lines.none { UBER_RIDE.containsMatchIn(it) }) {
+            releaseUnfinished(Platform.UBER, "Uber procurando viagens")
+            return null
+        }
         // "Encontro com Fernanda" (indo buscar) ou "Destino de Fernanda" (em viagem).
         val passenger = lines.firstNotNullOfOrNull { UBER_RIDE.find(it)?.groupValues?.get(2)?.trim() }
             ?: return null
@@ -163,6 +172,11 @@ class RideLifecycleUseCase(
         val recent = lastOffer[Platform.UBER]?.takeIf { now - it.atMillis <= UBER_OFFER_MAX_AGE_MS }
         val queued = duringRide.filter { now - it.atMillis <= QUEUED_MAX_AGE_MS }
         duringRide.clear()
+        // Oferta lida no último minuto, SEM corrida em andamento: é a aceita (caso normal). 13/12: a
+        // R$ 24,00 das 21:43 foi lida logo antes do "Encontro com" e mesmo assim virou empate com 8.
+        if (recent != null && !recent.duringRide) {
+            return confirm(Platform.UBER, key = passenger, fare = null, chosen = recent)
+        }
         val candidates = (queued + listOfNotNull(recent))
             .fold(mutableListOf<Seen>()) { acc, seen ->
                 acc.apply { if (none { it.analysis.offer.sameRideAs(seen.analysis.offer) }) add(seen) }
@@ -183,7 +197,7 @@ class RideLifecycleUseCase(
             active[Platform.UBER] = Active(null, passenger, now)
             return RideLifecycleEvent.ConfirmedWithoutOffer(Platform.UBER)
         }
-        store.offer(candidates.map { record.build(it.analysis, now = it.atMillis) })
+        pendingGroup = store.offer(candidates.map { record.build(it.analysis, now = it.atMillis) })
         lastOffer.remove(Platform.UBER)
         active[Platform.UBER] = Active(null, passenger, now)
         pendingKey = passenger
@@ -198,13 +212,19 @@ class RideLifecycleUseCase(
      */
     @Synchronized
     fun choosePending(id: String): RideRecord? = try {
-        pending?.take(id)?.also { chosen ->
+        val store = pending
+        val group = store?.candidates()?.firstOrNull { it.id == id }?.let(store::groupOf)
+        store?.take(id)?.also { chosen ->
             repository.add(chosen)
-            val current = active[Platform.UBER]
-            if (current != null && current.recordId == null && current.key == pendingKey) {
-                active[Platform.UBER] = current.copy(recordId = chosen.id)
+            // Só o empate da corrida atual liga a escolhida à corrida em andamento.
+            if (group != null && group == pendingGroup) {
+                val current = active[Platform.UBER]
+                if (current != null && current.recordId == null && current.key == pendingKey) {
+                    active[Platform.UBER] = current.copy(recordId = chosen.id)
+                }
+                pendingKey = null
+                pendingGroup = null
             }
-            pendingKey = null
             logger.debug(TAG, "UBER: motorista escolheu ${chosen.id}")
         }
     } catch (e: Exception) {
@@ -212,11 +232,16 @@ class RideLifecycleUseCase(
         null
     }
 
-    /** "Nenhuma delas". */
+    /** "Nenhuma delas": descarta o empate mostrado (o mais antigo). */
     @Synchronized
     fun discardPending() {
-        pending?.discard()
-        pendingKey = null
+        val store = pending ?: return
+        val group = store.candidates().firstOrNull()?.let(store::groupOf)
+        store.discard()
+        if (group != null && group == pendingGroup) {
+            pendingKey = null
+            pendingGroup = null
+        }
     }
 
     // ---- inDrive ----
@@ -305,7 +330,7 @@ class RideLifecycleUseCase(
     private fun complete(platform: Platform): RideLifecycleEvent? {
         val ride = active.remove(platform) ?: return null
         // Terminou antes de o motorista escolher qual aceitou: a escolhida entra realizada.
-        if (ride.recordId == null && ride.key == pendingKey) pending?.markDone()
+        if (ride.recordId == null && ride.key == pendingKey) pendingGroup?.let { pending?.markDone(it) }
         val id = ride.recordId ?: return null
         repository.setDone(id, true)
         logger.debug(TAG, "$platform: corrida concluída ($id)")
@@ -352,6 +377,9 @@ class RideLifecycleUseCase(
 
         /** Ofertas lidas durante a corrida valem por 30 min (a atual pode demorar a terminar). */
         const val QUEUED_MAX_AGE_MS = 30 * 60_000L
+
+        /** Uber livre, sem corrida: "Procurando viagens" (linha inteira). */
+        val UBER_IDLE = Regex("""(?i)procurando viagens\.*""")
         const val MAX_QUEUED = 8
 
         /** Busca da tela "Encontro com" × busca da oferta: até 0,5 km de diferença é a mesma. */

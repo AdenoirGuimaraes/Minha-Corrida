@@ -518,8 +518,10 @@ class RideHistoryScreen(
 
     private fun renderPendingChoice() {
         val count = runCatching { pendingChoice.candidates().size }.getOrDefault(0)
+        val groups = runCatching { pendingChoice.groupCount() }.getOrDefault(0)
         tvPendingChoice.visibility = if (count > 0) View.VISIBLE else View.GONE
-        tvPendingChoice.text = activity.getString(R.string.choice_pending_banner, count)
+        tvPendingChoice.text = activity.getString(R.string.choice_pending_banner, count) +
+            if (groups > 1) activity.getString(R.string.choice_pending_more, groups - 1) else ""
     }
 
     /** Lista as ofertas lidas durante a corrida anterior; tocar numa delas grava essa. */

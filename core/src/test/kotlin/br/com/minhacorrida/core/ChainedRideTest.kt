@@ -177,4 +177,38 @@ class ChainedRideTest {
         assertEquals("801635474", offer.rideId)
         assertEquals("Centro", offer.destination?.neighborhood)
     }
+
+    @Test
+    fun `oferta lida sem corrida em andamento e a aceita mesmo com ofertas antigas na fila`() {
+        // 13/12: corrida anterior ficou "em andamento" (fim não visto) e juntou 8 ofertas na fila.
+        franWithThreeOffers()
+        // Uber livre ("Procurando viagens") libera; a R$ 24,00 é lida e aceita logo em seguida.
+        lifecycle.onOffer(offer("9.00", "2.0", "2.0"))
+        lifecycle.onScreen(Platform.UBER, encontro("Ana", "2,0 km"))
+        assertNull(lifecycle.onScreen(Platform.UBER, listOf("Você está online", "Procurando viagens")))
+        now += 10 * 60_000L
+        lifecycle.onOffer(offer("24.00", "1.5", "4.0"))
+        now += 20_000L
+        val event = assertIs<RideLifecycleEvent.Confirmed>(lifecycle.onScreen(Platform.UBER, encontro("Bia", "1,5 km")))
+        assertEquals(0, BigDecimal("24.00").compareTo(event.record.fare))
+    }
+
+    @Test
+    fun `dois empates seguidos ficam os dois para escolher`() {
+        franWithThreeOffers()
+        assertIs<RideLifecycleEvent.NeedsChoice>(lifecycle.onScreen(Platform.UBER, encontro("Gisele", "9,9 km")))
+        lifecycle.onOffer(offer("7.00", "1.0", "1.0"))
+        lifecycle.onOffer(offer("7.50", "3.0", "1.0"))
+        lifecycle.onTap(Platform.UBER, "Avaliar usuário")
+        now += 2 * 60_000L
+        assertIs<RideLifecycleEvent.NeedsChoice>(lifecycle.onScreen(Platform.UBER, encontro("Lia", "9,9 km")))
+        assertEquals(2, pending.groupCount())
+        assertEquals(3, pending.candidates().size) // o mais antigo primeiro
+        val first = pending.candidates().first { it.fare.compareTo(BigDecimal("11.03")) == 0 }
+        val saved = assertNotNull(lifecycle.choosePending(first.id))
+        assertFalse(saved.id.contains("~"))
+        assertTrue(saved.done)
+        assertEquals(1, pending.groupCount())
+        assertEquals(2, pending.candidates().size)
+    }
 }
