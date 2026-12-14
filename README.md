@@ -232,6 +232,16 @@ configurado). No inDrive os valores são calculados sobre o Mín. verde arredond
 O "~X km" do cartão é a distância ATÉ o passageiro (bolha azul, ponto A); a outra bolha (verde, ponto B)
 é a viagem. Antes saíam trocadas no card (o total, o R$/km, o lucro e a cor não mudavam).
 
+## Corridas da Uber que não gravavam (0.2.79)
+
+- 13/12: de 5 corridas da Uber só 1 gravou. Uma corrida ficou "em andamento" sem o fim ser visto; todas as
+  ofertas seguintes contaram como "lidas durante a corrida" e cada "Encontro com…" virou empate (9 candidatas).
+- Agora: a oferta lida no último minuto SEM corrida em andamento é a aceita, direto (caso normal); a fila só
+  entra quando a oferta foi lida durante outra corrida.
+- Tela "Procurando viagens" (Uber livre) libera a corrida presa, com aviso no diagnóstico.
+- Cada empate é um grupo próprio em `corridas_a_escolher.json` (antes o novo apagava o anterior); a aba
+  Corridas mostra o mais antigo e quantos faltam. 0.2.78 falhou num teste e não foi lançada.
+
 ## Rota 77 na sobreposição sem nome (0.2.77)
 
 - Relatório de 06/12 20:04: a chamada do Rota 77 aparece na MESMA janela sem nome (y=101–2205) do cartão da Uber
