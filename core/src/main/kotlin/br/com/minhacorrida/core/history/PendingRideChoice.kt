@@ -65,7 +65,8 @@ class PendingRideChoice(
     }
 
     /** Grupo de uma candidata guardada. */
-    fun groupOf(record: RideRecord): String = record.id.substringBefore(SEP).removePrefix("g")
+    fun groupOf(record: RideRecord): String =
+        if (SEP in record.id) record.id.substringBefore(SEP).removePrefix("g") else LEGACY_GROUP
 
     private fun all(): List<RideRecord> = try {
         store.between(0, Long.MAX_VALUE).sortedWith(compareBy({ groupOf(it).toLongOrNull() ?: 0L }, { it.timestampMillis }))
@@ -85,5 +86,8 @@ class PendingRideChoice(
     private companion object {
         const val TAG = "PendingRideChoice"
         const val SEP = "~"
+
+        /** Candidatas gravadas antes dos grupos (até a 0.2.77): ficam todas juntas, mostradas primeiro. */
+        const val LEGACY_GROUP = "0"
     }
 }

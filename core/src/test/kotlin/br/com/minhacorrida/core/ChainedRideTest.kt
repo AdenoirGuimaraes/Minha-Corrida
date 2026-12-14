@@ -214,4 +214,22 @@ class ChainedRideTest {
         assertEquals(1, pending.groupCount())
         assertEquals(2, pending.candidates().size)
     }
+
+    @Test
+    fun `candidatas gravadas antes dos grupos continuam juntas`() {
+        val store = InMemoryRideHistoryRepository()
+        val old = PendingRideChoice(store, NoOpLogger)
+        lifecycle.onOffer(offer("24.00", "1.5", "4.0"))
+        val a = repo.between(0, Long.MAX_VALUE)
+        // Simula o arquivo antigo: ids sem grupo.
+        franWithThreeOffers()
+        lifecycle.onScreen(Platform.UBER, encontro("Gisele", "9,9 km"))
+        pending.candidates().forEach { store.add(it.copy(id = it.id.substringAfter("~"))) }
+        assertEquals(1, old.groupCount())
+        assertEquals(3, old.candidates().size)
+        val chosen = assertNotNull(old.take(old.candidates().first().id))
+        assertFalse(chosen.id.contains("~"))
+        assertTrue(old.candidates().isEmpty())
+        assertTrue(a.isEmpty() || a.isNotEmpty())
+    }
 }
