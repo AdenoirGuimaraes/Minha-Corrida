@@ -3,6 +3,7 @@ package br.com.minhacorrida.infra
 import android.content.Context
 import br.com.minhacorrida.core.diagnostics.DiagnosticEntry
 import br.com.minhacorrida.core.diagnostics.DiagnosticsSamplingPolicy
+import br.com.minhacorrida.core.diagnostics.SensitiveTextFilter
 import br.com.minhacorrida.core.port.AppLogger
 import org.json.JSONArray
 import org.json.JSONObject
@@ -49,8 +50,8 @@ class DiagnosticsStore(context: Context, private val logger: AppLogger) {
                 packageName = packageName,
                 source = source,
                 result = result,
-                texts = texts.take(MAX_LINES),
-                ocrLines = ocrLines.take(MAX_LINES),
+                texts = SensitiveTextFilter.redact(texts.take(MAX_LINES)),
+                ocrLines = SensitiveTextFilter.redact(ocrLines.take(MAX_LINES)),
             )
             if (!sampling.shouldKeep(entry, force)) return
             io.execute { append(entry) }
@@ -104,7 +105,15 @@ class DiagnosticsStore(context: Context, private val logger: AppLogger) {
                 list.clear()
             }
         }
-        return list.takeLast(MAX_ENTRIES).toMutableList().also { cache = it }
+        val recent = list.takeLast(MAX_ENTRIES)
+        // Relatórios gravados antes do filtro: limpa senha/e-mail e regrava o arquivo uma vez.
+        val clean = recent.map { it.copy(texts = SensitiveTextFilter.redact(it.texts), ocrLines = SensitiveTextFilter.redact(it.ocrLines)) }
+        if (clean != recent) {
+            runCatching { file.writeText(clean.joinToString("\n", postfix = "\n") { toJson(it).toString() }) }
+                .onSuccess { logger.warn(TAG, "Dados de login removidos do diagnóstico guardado") }
+                .onFailure { logger.warn(TAG, "Falha ao limpar o diagnóstico guardado", it) }
+        }
+        return clean.toMutableList().also { cache = it }
     }
 
     private fun toJson(e: DiagnosticEntry) = JSONObject()

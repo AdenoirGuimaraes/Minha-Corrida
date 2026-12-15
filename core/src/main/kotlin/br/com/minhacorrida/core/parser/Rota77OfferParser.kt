@@ -54,8 +54,8 @@ class Rota77OfferParser(private val logger: AppLogger = NoOpLogger) : RideOfferP
         if (legs.size < 2) return null
         val pickup = legs[0]
         val trip = legs[1]
-        val pickupKm = NumberParser.parse(pickup.match.groupValues[1]) ?: return null
-        val tripKm = NumberParser.parse(trip.match.groupValues[1])?.takeIf { it.signum() > 0 } ?: return null
+        val pickupKm = kmOf(pickup.match) ?: return null
+        val tripKm = kmOf(trip.match)?.takeIf { it.signum() > 0 } ?: return null
         return RideOffer(
             platform, fare, tripKm = tripKm, pickupKm = pickupKm,
             passengerRating = lines.firstNotNullOfOrNull { RATING.matchEntire(it)?.groupValues?.get(1) }
@@ -67,6 +67,16 @@ class Rota77OfferParser(private val logger: AppLogger = NoOpLogger) : RideOfferP
     }
 
     private data class Leg(val line: Int, val match: MatchResult)
+
+    /** "(2,58 km)" → 2,58; "(513m)" → 0,513 (busca curta vem em metros, 15/12). */
+    private fun kmOf(match: MatchResult): BigDecimal? {
+        val value = NumberParser.parse(match.groupValues[1]) ?: return null
+        return if (match.groupValues[2].equals("m", ignoreCase = true)) {
+            value.divide(THOUSAND, 3, java.math.RoundingMode.HALF_UP)
+        } else {
+            value
+        }
+    }
 
     /** "6 min (2,86 km)" / "Destino - (2,86 km)6 min" na mesma linha, ou "6 min" sozinho ao lado. */
     private fun minutesNear(lines: List<String>, index: Int): Int? =
@@ -104,12 +114,14 @@ class Rota77OfferParser(private val logger: AppLogger = NoOpLogger) : RideOfferP
         const val TAG = "Rota77Parser"
         const val MAX_ADDRESS_LINES = 3
         val FIVE = BigDecimal(5)
+        val THOUSAND = BigDecimal(1000)
 
         /** Só telas de chamada: botões da oferta ou a aba Pendentes / detalhes. */
         val GATES = listOf("Aceitar", "Recusar", "Embarque", "Pend.", "Nova Solicitação")
         val FARE = Regex("""R\$\s*(\d{1,4}(?:\.\d{3})*,\d{2})""")
         val PER_KM = Regex("""(?i)/\s*km|por\s+km""")
-        val KM = Regex("""\(\s*(\d+(?:[.,]\d+)?)\s*km\s*\)""", RegexOption.IGNORE_CASE)
+        /** "(2,58 km)" ou "(513m)": distância entre parênteses, em km ou metros. */
+        val KM = Regex("""\(\s*(\d+(?:[.,]\d+)?)\s*(km|m)\s*\)""", RegexOption.IGNORE_CASE)
         val MINUTES = Regex("""(?i)(\d{1,3})\s*min\b""")
         val MINUTES_ANYWHERE = Regex("""(?i)\d{1,3}\s*min\b""")
         val RATING = Regex("""^([1-5][.,]\d{1,2})$""")

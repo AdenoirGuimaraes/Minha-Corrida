@@ -158,4 +158,26 @@ class Rota77Test {
         // Desligado nas configurações: não lê.
         assertNull(policy.choose(windows, 1080, 2340, enabledPlatforms = setOf(Platform.UBER, Platform.INDRIVE)))
     }
+
+    /** 15/12 18:08:56: chamada por cima do inDrive, busca em metros e com parada (OS 806438102). */
+    private val callWithStopInMeters = listOf(
+        "Ver rota", "R$ 21,66", "R$ 3,16 por km", "5,0", "1.3x", "Embarque", "- (513m)",
+        "R. Benjamin Constant, 234  - Centro", "1º destino", "R. Nelson Carneiro Borges, 215 - São Luiz, Lages",
+        "Último destino - (6,35 km)", "16 min", "R. João Batista Tezza, 1546 - Copacabana, Lages",
+        "77 PromoX - Econômico", "Dinheiro", "Recusar", "Aceitar", "8", "#806438102",
+    )
+
+    @Test
+    fun `chamada com busca em metros e parada e lida`() {
+        val offer = assertNotNull(parser.parse(callWithStopInMeters))
+        assertEquals(BigDecimal("21.66"), offer.fare)
+        assertEquals(0, BigDecimal("0.513").compareTo(offer.pickupKm))
+        assertEquals(BigDecimal("6.35"), offer.tripKm)
+        assertEquals(16, offer.tripMinutes)
+        assertEquals("806438102", offer.rideId)
+        assertEquals("Copacabana", offer.destination?.neighborhood)
+        // Mesmo R$/km que o Rota 77 mostra: 21,66 ÷ (0,513 + 6,35) = 3,16.
+        val perKm = offer.fare.divide(offer.pickupKm!!.add(offer.tripKm), 2, java.math.RoundingMode.HALF_UP)
+        assertEquals(BigDecimal("3.16"), perKm)
+    }
 }

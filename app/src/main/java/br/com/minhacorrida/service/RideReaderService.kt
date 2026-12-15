@@ -225,6 +225,7 @@ class RideReaderService : AccessibilityService() {
 
     /** Texto do botão tocado: texto do evento, descrição (ícones como o X) ou texto do nó. */
     private fun tappedText(event: AccessibilityEvent): String =
+        if (event.isPassword || runCatching { event.source?.isEditable == true }.getOrDefault(false)) "" else
         (event.text.joinToString(" ").ifBlank { null }
             ?: event.contentDescription?.toString()?.ifBlank { null }
             ?: runCatching { event.source?.text?.toString()?.ifBlank { null } }.getOrNull()

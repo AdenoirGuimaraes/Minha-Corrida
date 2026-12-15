@@ -34,11 +34,14 @@ class ScreenTextExtractor(
                 visited++
                 node.getBoundsInScreen(bounds)
 
-                val text = node.text?.toString()?.trim()
+                // Campos de digitação (login, senha, busca) nunca são lidos: não têm oferta e podem
+                // ter dados pessoais (15/12: senha do Rota 77 com "Exibir senha" ligado).
+                val typing = node.isPassword || node.isEditable
+                val text = if (typing) null else node.text?.toString()?.trim()
                 if (!text.isNullOrEmpty()) result.add(ScreenText(text, bounds.top))
 
                 val description = node.contentDescription?.toString()?.trim()
-                if (!description.isNullOrEmpty() && description != text) {
+                if (!typing && !description.isNullOrEmpty() && description != text) {
                     result.add(ScreenText(description, bounds.top))
                 }
 
