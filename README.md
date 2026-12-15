@@ -232,6 +232,16 @@ configurado). No inDrive os valores são calculados sobre o Mín. verde arredond
 O "~X km" do cartão é a distância ATÉ o passageiro (bolha azul, ponto A); a outra bolha (verde, ponto B)
 é a viagem. Antes saíam trocadas no card (o total, o R$/km, o lucro e a cor não mudavam).
 
+## Rota 77 com busca em metros e diagnóstico sem senha (0.2.81)
+
+- 15/12 18:08:56: a chamada do Rota 77 por cima do inDrive foi lida, mas não virou card: a busca veio em
+  metros ("- (513m)") e a corrida tinha parada ("1º destino", "Último destino - (6,35 km)"). O leitor só
+  aceitava "(x km)". Agora aceita metros; a viagem é a distância até o último destino (21,66 ÷ 6,86 km =
+  R$ 3,16/km, igual ao app).
+- Campos de digitação (login, senha, busca) não são mais lidos pela acessibilidade, nem no toque.
+- O diagnóstico troca e-mail por "[e-mail]" e a linha depois de "Senha" por "[oculto]", também no OCR e nos
+  relatórios já gravados (limpos ao abrir).
+
 ## Corridas da Uber que não gravavam (0.2.80)
 
 - 13/12: de 5 corridas da Uber só 1 gravou. Uma corrida ficou "em andamento" sem o fim ser visto; todas as
